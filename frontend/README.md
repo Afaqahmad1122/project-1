@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Daybook frontend
 
-## Getting Started
+## Run locally
 
-First, run the development server:
+Start the [NestJS backend and MySQL](../backend/README.md), then run the frontend from this directory.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+```sh
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [Daybook](http://localhost:3000) and sign in with an existing admin or staff account.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The frontend server calls NestJS at `http://127.0.0.1:3001` by default. Set `BACKEND_URL` in `frontend/.env.local` if the backend runs elsewhere. Next.js keeps the NestJS session in an HTTP-only cookie and sends it from the server on authenticated requests.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Workspace routes
 
-## Learn More
+- `/dashboard` shows appointment metrics, upcoming bookings, and team counts for admins.
+- `/appointments` supports booking, availability checks, date and status filtering, rescheduling, cancellation, and completion. Appointment times use Asia/Karachi.
+- `/staff` lets admins create and manage staff accounts.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `pnpm lint` and `pnpm build` to check the frontend.

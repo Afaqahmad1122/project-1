@@ -16,6 +16,11 @@
 }
 
 @theme inline {
+  --color-workspace: #f7f7fb;
+  --color-ink: #201b32;
+  --color-subtle: #625d73;
+  --color-line: #eae8f0;
+  --color-violet-soft: #eeeaff;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -61,23 +66,23 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #201b32;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: #6044db;
+  --primary-foreground: #fff;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted-foreground: #665f78;
+  --accent: #f3f0ff;
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #eae8f0;
+  --input: #dedbe8;
+  --ring: #7859f0;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -139,5 +144,43 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@layer components {
+  .workspace-panel {
+    @apply rounded-2xl border border-line bg-white;
+    box-shadow: 0 1px 2px #22193905;
+  }
+
+  .workspace-input {
+    @apply h-11 rounded-lg border-input bg-white px-3 text-sm;
+  }
+
+  .workspace-select {
+    @apply h-10 rounded-lg border border-input bg-white px-3 pr-7 text-sm text-ink focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none;
+  }
+
+  .workspace-button {
+    @apply h-10 gap-2 rounded-lg px-4 font-semibold;
+  }
+
+  .workspace-hero {
+    background: radial-gradient(ellipse at 90% 16%, #7954de 0%, transparent 53%), linear-gradient(105deg, #322261, #5637b0 82%);
+  }
+
+  .workspace-orbit {
+    border: 1px solid #eae1ff48;
+    box-shadow: 0 0 0 24px #f1e7ff12, 0 0 0 48px #f1e7ff0e, 0 0 0 73px #f1e7ff0a;
+  }
+
+  .login-art {
+    background: radial-gradient(ellipse at 90% 100%, #6947c3 0%, transparent 60%), linear-gradient(145deg, #241842, #3d267b 61%, #563aa2);
+  }
+
+  .login-grid {
+    background-image: radial-gradient(#ede3ff48 1px, transparent 1px);
+    background-size: 18px 18px;
+    mask-image: linear-gradient(135deg, transparent 12%, black 100%);
   }
 }
