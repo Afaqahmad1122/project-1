@@ -15,7 +15,7 @@ export default function LoginPage() {
           <div className="relative"><Brand inverse /></div>
           <div className="relative mt-15">
             <h2 className="max-w-xs text-[46px] leading-[1.06] font-semibold tracking-[-.06em] lg:text-[52px]">Appointment workspace</h2>
-            <p className="mt-4 max-w-[265px] text-sm leading-relaxed text-[#e6dfff]">Manage your calendar and staff accounts in one place.</p>
+            <p className="mt-4 max-w-[265px] text-sm leading-relaxed text-[#e6dfff]">Sign in to access your appointments.</p>
           </div>
           <div className="relative mt-auto grid h-44 w-[260px] rotate-[-9deg] grid-cols-5 gap-2 self-center rounded-2xl border border-white/30 bg-white/12 p-4 shadow-xl" aria-hidden="true">
             <div className="col-span-5 flex h-6 items-center gap-2 text-[#ece3ff]">

@@ -10,6 +10,7 @@ type AppointmentIdentity = RowDataPacket & { id: number; creationHash: Buffer };
 const fields = `id, customer_name AS customerName, customer_email AS customerEmail,
   customer_phone AS customerPhone, reason, starts_at AS startsAt, ends_at AS endsAt,
   status, created_at AS createdAt, updated_at AS updatedAt`;
+const customerEmailMatches = "LOWER(customer_email) COLLATE utf8mb4_0900_bin = ?";
 
 @Injectable()
 export class AppointmentsRepository {
@@ -26,9 +27,13 @@ export class AppointmentsRepository {
     });
   }
 
-  async find(id: number, connection: DatabaseService | PoolConnection = this.database): Promise<Appointment | undefined> {
+  async find(id: number, { connection = this.database, customerEmail }: {
+    connection?: DatabaseService | PoolConnection; customerEmail?: string;
+  } = {}): Promise<Appointment | undefined> {
+    const scope = customerEmail === undefined ? "" : ` AND ${customerEmailMatches}`;
+    const parameters = customerEmail === undefined ? [id] : [id, customerEmail];
     const [rows] = await connection.execute<AppointmentRow[]>(
-      `SELECT ${fields} FROM appointments WHERE id = ?`, [id],
+      `SELECT ${fields} FROM appointments WHERE id = ?${scope}`, parameters,
     );
     return rows.at(0);
   }
@@ -89,9 +94,13 @@ export class AppointmentsRepository {
     return { ...counts, total: counts.scheduled + counts.completed + counts.cancelled };
   }
 
-  async list({ status, from, to, cursor, limit }: ListAppointments): Promise<Appointment[]> {
+  async list({ status, from, to, cursor, limit }: ListAppointments, customerEmail?: string): Promise<Appointment[]> {
     const predicates: string[] = [];
     const parameters: SqlParameter[] = [];
+    if (customerEmail !== undefined) {
+      predicates.push(customerEmailMatches);
+      parameters.push(customerEmail);
+    }
     if (status) {
       predicates.push("status = ?");
       parameters.push(status);

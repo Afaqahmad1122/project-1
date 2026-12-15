@@ -4,7 +4,7 @@ import { CalendarDays, Clock3, Mail, Phone, Pencil } from "lucide-react";
 import { changeAppointment } from "@/app/actions/appointments";
 import { ActionDialog } from "@/components/workspace/action-dialog";
 import { Avatar, BackLink, ButtonLink, Notice, StatusPill } from "@/components/workspace/primitives";
-import { loadAppointment, requestTime } from "@/lib/backend";
+import { loadAppointment, requestTime, requireSession } from "@/lib/backend";
 import type { SearchQuery } from "@/lib/contracts";
 import { clockTime, formatDate } from "@/lib/schedule";
 
@@ -23,18 +23,19 @@ export default function AppointmentPage(props: Props) {
 
 async function Detail({ params, searchParams }: Props) {
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
-  const appointment = await loadAppointment(id);
+  const [appointment, { user }] = await Promise.all([loadAppointment(id), requireSession()]);
+  const canManage = user.role !== "customer";
   const message = typeof notice === "string" ? notices.get(notice) : undefined;
   const duration = (Date.parse(appointment.endsAt) - Date.parse(appointment.startsAt)) / 60_000;
-  const scheduled = appointment.status === "scheduled";
+  const scheduled = canManage && appointment.status === "scheduled";
   const now = requestTime().getTime();
   const canReschedule = scheduled && Date.parse(appointment.startsAt) > now;
   const canComplete = scheduled && Date.parse(appointment.endsAt) <= now;
 
   return (
     <>
-      <BackLink href="/appointments">Appointments</BackLink>
-      {message && <Notice>{message}</Notice>}
+      <BackLink href="/appointments">{canManage ? "Appointments" : "My appointments"}</BackLink>
+      {canManage && message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
           <Avatar name={appointment.customerName} className="size-12 text-sm" />

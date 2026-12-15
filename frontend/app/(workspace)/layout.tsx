@@ -8,6 +8,8 @@ import { requestTime, requireSession } from "@/lib/backend";
 import { formatDate } from "@/lib/schedule";
 import { signOut } from "@/app/actions/auth";
 
+const roleTitles = { admin: "Administrator", staff: "Staff member", customer: "Customer" };
+
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<div className="grid min-h-dvh place-items-center bg-workspace text-sm text-subtle" role="status">Loading workspace…</div>}>
@@ -18,7 +20,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
 async function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const { user } = await requireSession();
-  const title = user.role === "admin" ? "Administrator" : "Staff member";
+  const title = roleTitles[user.role];
   return (
     <div className="min-h-dvh bg-workspace md:grid md:grid-cols-[218px_minmax(0,1fr)] lg:grid-cols-[236px_minmax(0,1fr)]">
       <aside className="border-b border-line bg-white px-4 pb-2 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-r md:border-b-0 md:px-4 md:pb-5">

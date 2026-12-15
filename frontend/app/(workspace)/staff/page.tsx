@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArrowRight, UserPlus, Users } from "lucide-react";
-import { resetStaffPassword, setStaffStatus } from "@/app/actions/staff";
+import { resetStaffPassword, setStaffStatus } from "@/app/actions/accounts";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

@@ -21,7 +21,7 @@ type RequestOptions = {
 };
 
 export async function backend<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const origin = process.env.BACKEND_URL ?? "http://127.0.0.1:3001";
+  const origin = process.env.BACKEND_URL ?? "http://127.0.0.1:3002";
   const headers = new Headers({ accept: "application/json" });
   if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
   if (options.body) headers.set("Content-Type", "application/json");
@@ -70,6 +70,12 @@ export async function requireSession(admin = false) {
   const session = await readSession();
   if (!session) redirect("/login");
   if (admin && session.user.role !== "admin") redirect("/appointments");
+  return session;
+}
+
+export async function requireTeamSession() {
+  const session = await requireSession();
+  if (session.user.role === "customer") redirect("/appointments");
   return session;
 }
 

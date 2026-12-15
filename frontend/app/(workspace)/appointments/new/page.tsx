@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppointmentForm } from "@/components/workspace/appointment-form";
 import { BackLink, PageHeading } from "@/components/workspace/primitives";
-import { requestTime, requireSession } from "@/lib/backend";
+import { requestTime, requireTeamSession } from "@/lib/backend";
 import { toCalendarInput } from "@/lib/schedule";
 
 export const metadata: Metadata = { title: "New appointment" };
@@ -13,7 +13,7 @@ export default function NewAppointmentPage() {
 }
 
 async function BookingPage() {
-  await requireSession();
+  await requireTeamSession();
   return (
     <>
       <BackLink href="/appointments">Appointments</BackLink>

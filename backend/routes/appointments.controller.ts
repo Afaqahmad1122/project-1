@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { AllowCustomerAppointmentRead, AppointmentAccessGuard } from "../appointments/appointment-access.guard";
+import type { AuthSession } from "../auth/auth-session";
 import { AllowAppointmentServiceToken, SessionGuard } from "../auth/session.guard";
 import { AppointmentsService } from "../services/appointments.service";
 import {
@@ -7,14 +9,16 @@ import {
 } from "../validation/appointments.validation";
 
 @Controller("appointments")
-@UseGuards(SessionGuard)
+@UseGuards(SessionGuard, AppointmentAccessGuard)
 @AllowAppointmentServiceToken(true)
 export class AppointmentsController {
   constructor(private readonly appointments: AppointmentsService) {}
 
   @Get()
-  list(@Query() query: unknown) {
-    return this.appointments.list(parseAppointmentInput(listAppointments, query));
+  @AllowCustomerAppointmentRead(true)
+  list(@Query() query: unknown, @Req() { authSession }: { authSession?: AuthSession }) {
+    const customerEmail = authSession?.user.role === "customer" ? authSession.user.email : undefined;
+    return this.appointments.list(parseAppointmentInput(listAppointments, query), customerEmail);
   }
 
   @Get("availability")
@@ -23,8 +27,10 @@ export class AppointmentsController {
   }
 
   @Get(":id")
-  get(@Param("id") id: string) {
-    return this.appointments.get(parseAppointmentInput(appointmentId, id));
+  @AllowCustomerAppointmentRead(true)
+  get(@Param("id") id: string, @Req() { authSession }: { authSession?: AuthSession }) {
+    const customerEmail = authSession?.user.role === "customer" ? authSession.user.email : undefined;
+    return this.appointments.get(parseAppointmentInput(appointmentId, id), { customerEmail });
   }
 
   @Post()

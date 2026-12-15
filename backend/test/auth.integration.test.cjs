@@ -23,6 +23,7 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   const throttledEmail = `throttle-${suffix}@example.test`;
   const adminEmail = `admin-${suffix}@example.test`;
   const managedEmail = `managed-${suffix}@example.test`;
+  const customerEmail = `customer-${suffix}@example.test`;
   const marker = `admin-test-${suffix}`;
   const password = randomBytes(24).toString("base64url");
   const replacement = randomBytes(24).toString("base64url");
@@ -32,9 +33,9 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   t.after(async () => {
     try {
       await connection.execute("DELETE FROM appointments WHERE reason = ?", [marker]);
-      await connection.execute("DELETE FROM auth_users WHERE email IN (?, ?, ?)", [email, adminEmail, managedEmail]);
-      await connection.execute("DELETE FROM auth_login_limits WHERE bucket IN (?, ?, ?, ?, ?, ?)",
-        [digest("ip:127.0.0.1"), ...[email, unknownEmail, throttledEmail, adminEmail, managedEmail].map((address) => digest(`email:${address}`))]);
+      await connection.execute("DELETE FROM auth_users WHERE email IN (?, ?, ?, ?)", [email, adminEmail, managedEmail, customerEmail]);
+      await connection.execute("DELETE FROM auth_login_limits WHERE bucket IN (?, ?, ?, ?, ?, ?, ?)",
+        [digest("ip:127.0.0.1"), ...[email, unknownEmail, throttledEmail, adminEmail, managedEmail, customerEmail].map((address) => digest(`email:${address}`))]);
     } finally {
       await Promise.all([connection.end(), ...apps.map((app) => app.close())]);
     }
@@ -206,6 +207,43 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
     assert.deepEqual(Object.keys(slots.find(({ id }) => id === upcoming.body.id)).sort(), ["customerName", "endsAt", "id", "startsAt"]);
     assert.equal(dashboard.body.users.admins, 1);
     assert.equal(dashboard.body.users.staff, 2);
+
+    const customerBody = { email: customerEmail.toUpperCase(), password: randomBytes(24).toString("base64url"), role: "customer" };
+    const createCustomer = (token) => request(first, "/admin/users", { method: "POST", token, body: customerBody });
+    assert.equal((await createCustomer(staffSession.body.accessToken)).status, 403);
+    const customer = await createCustomer(adminToken);
+    assert.equal(customer.status, 201);
+    assert.equal(customer.body.email, customerEmail);
+    assert.equal(customer.body.role, "customer");
+    assert.equal((await createCustomer(adminToken)).status, 409);
+
+    const customers = await request(second, "/admin/users?role=customer", { token: adminToken });
+    assert.ok(customers.body.data.some(({ id }) => id === customer.body.id));
+    const team = await request(second, "/admin/users", { token: adminToken });
+    assert.ok(team.body.data.every(({ role }) => role !== "customer"));
+
+    const customerLogin = await login(second, customerEmail, customerBody.password);
+    assert.equal(customerLogin.status, 200);
+    const customerToken = customerLogin.body.accessToken;
+    assert.equal((await me(first, customerToken)).body.role, "customer");
+    assert.equal((await createCustomer(customerToken)).status, 403);
+    assert.equal((await request(first, "/admin/dashboard", { token: customerToken })).status, 403);
+
+    const customerBooking = await request(first, "/appointments", {
+      method: "POST", token: adminToken, body: {
+        startsAt: new Date(now + 3 * dayMs).toISOString(), durationMinutes: 30,
+        customerName: "Customer Account", customerEmail: customerBody.email, reason: marker,
+      },
+    });
+    assert.equal(customerBooking.status, 201);
+    const customerAppointments = await request(second, "/appointments", { token: customerToken });
+    assert.equal(customerAppointments.status, 200);
+    assert.deepEqual(customerAppointments.body.data.map(({ id }) => id), [customerBooking.body.id]);
+    assert.equal((await request(first, `/appointments/${customerBooking.body.id}`, { token: customerToken })).status, 200);
+    assert.equal((await request(first, `/appointments/${upcoming.body.id}`, { token: customerToken })).status, 404);
+    assert.equal((await request(first, "/appointments", { method: "POST", token: customerToken })).status, 403);
+    assert.equal((await request(first, "/appointments/availability", { token: customerToken })).status, 403);
+    assert.equal((await request(first, `/appointments/${customerBooking.body.id}/cancel`, { method: "POST", token: customerToken })).status, 403);
 
     const setDisabled = (id, disabled) => request(first, `/admin/users/${id}/status`, {
       method: "PATCH", token: adminToken, body: { disabled },

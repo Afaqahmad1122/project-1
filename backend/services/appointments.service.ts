@@ -18,16 +18,16 @@ function futureEnd({ startsAt, durationMinutes }: AppointmentSchedule): Date {
 export class AppointmentsService {
   constructor(private readonly appointments: AppointmentsRepository) {}
 
-  async get(id: number, connection?: PoolConnection): Promise<Appointment> {
-    const appointment = await this.appointments.find(id, connection);
+  async get(id: number, options?: { connection?: PoolConnection; customerEmail?: string }): Promise<Appointment> {
+    const appointment = await this.appointments.find(id, options);
     if (!appointment) throw new NotFoundException("Appointment not found.");
     return appointment;
   }
 
-  async list(filters: ListAppointments) {
+  async list(filters: ListAppointments, customerEmail?: string) {
     const now = new Date();
     const from = filters.upcoming && (!filters.from || filters.from < now) ? now : filters.from;
-    const rows = await this.appointments.list({ ...filters, from });
+    const rows = await this.appointments.list({ ...filters, from }, customerEmail);
     const data = rows.slice(0, filters.limit);
     const last = data.at(-1);
     const nextCursor = rows.length > filters.limit && last
@@ -53,7 +53,7 @@ export class AppointmentsService {
         const previous = await this.appointments.findByCreationKey(connection, key);
         if (previous) {
           if (!hash.equals(previous.creationHash)) throw new ConflictException("This idempotency key was used for another request.");
-          return this.get(previous.id, connection);
+          return this.get(previous.id, { connection });
         }
       }
 
@@ -62,13 +62,13 @@ export class AppointmentsService {
         throw new ConflictException("The requested appointment overlaps an existing booking.");
       }
       const id = await this.appointments.create(connection, input, endsAt, key ?? null, hash);
-      return this.get(id, connection);
+      return this.get(id, { connection });
     });
   }
 
   async reschedule(id: number, schedule: AppointmentSchedule) {
     return this.appointments.write(async (connection) => {
-      const current = await this.get(id, connection);
+      const current = await this.get(id, { connection });
       if (current.status !== "scheduled" || current.startsAt.getTime() <= Date.now()) {
         throw new ConflictException("Only upcoming scheduled appointments can be rescheduled.");
       }
@@ -80,20 +80,20 @@ export class AppointmentsService {
         throw new ConflictException("The requested appointment overlaps an existing booking.");
       }
       await this.appointments.reschedule(connection, id, schedule.startsAt, endsAt);
-      return this.get(id, connection);
+      return this.get(id, { connection });
     });
   }
 
   async changeStatus(id: number, status: "cancelled" | "completed") {
     return this.appointments.write(async (connection) => {
-      const current = await this.get(id, connection);
+      const current = await this.get(id, { connection });
       if (current.status === status) return current;
       if (current.status !== "scheduled") throw new ConflictException("Only scheduled appointments can change status.");
       if (status === "completed" && current.endsAt.getTime() > Date.now()) {
         throw new ConflictException("The appointment can be completed after it ends.");
       }
       await this.appointments.setStatus(connection, id, status);
-      return this.get(id, connection);
+      return this.get(id, { connection });
     });
   }
 }

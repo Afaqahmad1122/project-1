@@ -1,6 +1,6 @@
 # Backend
 
-The NestJS API runs on `127.0.0.1:3001` and uses a local MySQL 8.4 database on `127.0.0.1:3306`.
+The NestJS API runs on `127.0.0.1:3002` and uses a local MySQL 8.4 database on `127.0.0.1:3306`. If you already have a `backend/.env`, set `PORT=3002` before starting the API.
 
 ## Run locally on Windows
 
@@ -12,7 +12,7 @@ pnpm mysql:start
 pnpm start:dev
 ```
 
-Visit `http://127.0.0.1:3001/health`. The endpoint runs a query against MySQL and returns HTTP 503 if the database is unavailable. To stop MySQL, run `pnpm mysql:stop`.
+Visit `http://127.0.0.1:3002/health`. The endpoint runs a query against MySQL and returns HTTP 503 if the database is unavailable. To stop MySQL, run `pnpm mysql:stop`.
 
 The development database is `project1`, and the API connects over TLS as `project1_app`. The generated password is in the local `.env` file. The server, database files, TLS certificates, and administrative client configuration are under `.local/mysql/`. Git ignores these local files. Use `.env.example` to connect a fresh checkout to its own MySQL instance and set `DB_SSL_CA` to that instance’s CA certificate.
 
@@ -29,19 +29,19 @@ The development database is `project1`, and the API connects over TLS as `projec
 
 For an endpoint that writes data, validate the request at the route, apply business rules in a service, and perform the database operation in a repository.
 
-## Staff authentication
+## Account authentication
 
 Run `pnpm db:migrate` before starting the API. Provision staff accounts locally with `pnpm auth:user create staff@example.com`. The command prompts for a password of 15 to 128 characters. The API uses salted scrypt hashes for passwords and stores only a hash of each session token.
 
 | Method and path | Behavior |
 | --- | --- |
-| `POST /auth/login` | Accepts `email` and `password`. Returns a bearer token, its expiry, and the staff account. |
-| `GET /auth/me` | Returns the signed-in staff account. |
+| `POST /auth/login` | Accepts `email` and `password`. Returns a bearer token, its expiry, and the account. |
+| `GET /auth/me` | Returns the signed-in account. |
 | `POST /auth/logout` | Revokes the current session and returns HTTP 204. |
 
 Send the session token as `Authorization: Bearer <accessToken>` on authenticated requests. Sessions expire after 12 hours. Sign-in attempts are limited across API instances by source and account, and HTTP 429 includes a `Retry-After` header. Sign-in and authenticated responses use `Cache-Control: no-store`.
 
-Login and profile responses include the account’s `role`, either `staff` or `admin`.
+Login and profile responses include the account’s `role` (`staff`, `admin`, or `customer`).
 
 Use `pnpm auth:user reset-password <email>` to rotate credentials, `pnpm auth:user disable <email>` to suspend access, and `pnpm auth:user enable <email>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
 
@@ -54,8 +54,8 @@ Sign in through `/auth/login` and send the admin session token in `Authorization
 | Method and path | Behavior |
 | --- | --- |
 | `GET /admin/dashboard` | Appointment counts by status, the next five scheduled appointments, and account totals by role and activity. |
-| `GET /admin/users` | List account summaries. Use `limit` and `afterId` for pagination. |
-| `POST /admin/users` | Create a staff account with `email` and `password`. |
+| `GET /admin/users` | List team account summaries. Pass `role=customer` for customer accounts. Use `limit` and `afterId` for pagination. |
+| `POST /admin/users` | Create an account with `email` and `password`. Set `role` to `customer` for a customer account. The default is staff. |
 | `PATCH /admin/users/:id/status` | Enable or disable a staff account with `{"disabled":true}` or `{"disabled":false}`. Disabling revokes sessions. |
 | `POST /admin/users/:id/reset-password` | Set a staff account’s `password` and revoke its sessions. |
 
@@ -65,7 +65,7 @@ Admins can use the existing appointment endpoints for detailed appointment manag
 
 ## Appointment API
 
-Appointment endpoints accept a staff session bearer token. Trusted server integrations can also use the optional `APPOINTMENTS_API_TOKEN` in the existing `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
+Appointment endpoints accept staff and admin session bearer tokens. Customer sessions can list and view bookings whose email matches their account email. Trusted server integrations can also use the optional `APPOINTMENTS_API_TOKEN` in the existing `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
 
 | Method and path | Behavior |
 | --- | --- |

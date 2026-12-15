@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BackLink, PageHeading } from "@/components/workspace/primitives";
-import { StaffForm } from "@/components/workspace/staff-form";
+import { AccountForm } from "@/components/workspace/account-form";
 import { requireSession } from "@/lib/backend";
 
 export const metadata: Metadata = { title: "Add team member" };
@@ -16,7 +16,7 @@ async function NewStaff() {
     <>
       <BackLink href="/staff">Team</BackLink>
       <PageHeading title="Add team member" description="Create a staff account with access to appointments." />
-      <StaffForm />
+      <AccountForm role="staff" />
     </>
   );
 }

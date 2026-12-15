@@ -22,7 +22,8 @@ function validDay(value: SearchQuery[string]) {
 }
 
 async function AppointmentList({ searchParams }: { searchParams: Promise<SearchQuery> }) {
-  const [{ token }, filters] = await Promise.all([requireSession(), searchParams]);
+  const [{ token, user }, filters] = await Promise.all([requireSession(), searchParams]);
+  const canManage = user.role !== "customer";
   const status = typeof filters.status === "string" && ["scheduled", "completed", "cancelled"].includes(filters.status) ? filters.status : "";
   const from = validDay(filters.from);
   const through = validDay(filters.through);
@@ -53,8 +54,9 @@ async function AppointmentList({ searchParams }: { searchParams: Promise<SearchQ
 
   return (
     <>
-      <PageHeading title="Appointments" description="Book visits, check availability, and manage your calendar."
-        action={<ButtonLink href="/appointments/new"><CalendarPlus aria-hidden="true" /> New appointment</ButtonLink>} />
+      <PageHeading title={canManage ? "Appointments" : "My appointments"}
+        description={canManage ? "Book visits, check availability, and manage your calendar." : "View appointments booked with your account email."}
+        action={canManage && <ButtonLink href="/appointments/new"><CalendarPlus aria-hidden="true" /> New appointment</ButtonLink>} />
 
       <section aria-label="Appointment list" className="workspace-panel overflow-hidden">
         <form action="/appointments" method="get" className="flex flex-wrap items-end gap-3 border-b border-line p-4 sm:p-5">
@@ -119,9 +121,10 @@ async function AppointmentList({ searchParams }: { searchParams: Promise<SearchQ
         ) : (
           <EmptyState icon={<CalendarDays aria-hidden="true" />} title={invalidRange ? "Check the date range" : "No appointments to show"}
             description={invalidRange ? "The final date must be on or after the first date." : status || from || through || upcoming
-              ? "Try a different status or date range." : "Create a booking to start building your calendar."}
+              ? "Try a different status or date range." : canManage ? "Create a booking to start building your calendar."
+                : "Appointments booked with your account email will appear here."}
             action={status || from || through || upcoming ? <ButtonLink href="/appointments" variant="outline">Clear filters</ButtonLink>
-              : <ButtonLink href="/appointments/new" variant="outline">New appointment</ButtonLink>} />
+              : canManage && <ButtonLink href="/appointments/new" variant="outline">New appointment</ButtonLink>} />
         )}
 
         {(cursor || result.nextCursor) && <div className="flex items-center justify-between border-t border-line p-4 sm:px-5">

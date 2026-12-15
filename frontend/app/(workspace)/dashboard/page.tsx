@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CalendarPlus, CircleCheck, CircleX, Clock3, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, CircleCheck, CircleX, Clock3, UserPlus, Users } from "lucide-react";
 import { Avatar, ButtonLink, EmptyState, StatusPill } from "@/components/workspace/primitives";
 import { readFromBackend, requestTime, requireSession } from "@/lib/backend";
 import type { Dashboard, SearchQuery } from "@/lib/contracts";
@@ -46,11 +46,16 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Search
               <CalendarDays className="size-4" aria-hidden="true" />{formatDate(today + "T12:00:00Z", { weekday: "long", month: "long", day: "numeric" })}
             </p>
             <h1 className="mt-3 text-4xl leading-none font-semibold tracking-[-.06em] sm:text-[48px]">Overview</h1>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-[#eee7ff]">Track bookings, see what’s next, and manage your team.</p>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-[#eee7ff]">Track bookings and manage customer and team accounts.</p>
           </div>
-          <ButtonLink href="/appointments/new" className="bg-white text-[#432684] hover:bg-[#f0e9ff]">
-            <CalendarPlus aria-hidden="true" />New appointment
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/appointments/new" variant="outline" className="border-white/35 bg-transparent text-white hover:bg-white/15 hover:text-white">
+              <CalendarPlus aria-hidden="true" />New appointment
+            </ButtonLink>
+            <ButtonLink href="/users/new" className="bg-white text-[#432684] hover:bg-[#f0e9ff]">
+              <UserPlus aria-hidden="true" />Add customer
+            </ButtonLink>
+          </div>
         </div>
       </section>
 
@@ -121,7 +126,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Search
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8edf9] text-[#4f60a0]"><Users className="size-[18px]" aria-hidden="true" /></span>
               <div className="flex-1">
                 <h2 id="team-heading" className="text-sm font-semibold">Team activity</h2>
-                <p className="mt-0.5 text-xs text-subtle">{users.active} active · {users.disabled} disabled</p>
+                <p className="mt-0.5 text-xs text-subtle">{users.active - users.customers + users.disabledCustomers} active · {users.disabled - users.disabledCustomers} disabled</p>
               </div>
               <Link href="/staff" className="text-xs font-semibold text-primary hover:underline">Manage</Link>
             </div>

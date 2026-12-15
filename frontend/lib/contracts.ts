@@ -1,5 +1,5 @@
 export type AppointmentStatus = "scheduled" | "completed" | "cancelled";
-export type Role = "staff" | "admin";
+export type Role = "staff" | "admin" | "customer";
 
 export interface User { id: number; email: string; role: Role }
 
@@ -24,7 +24,7 @@ export type UpcomingAppointment = Pick<Appointment, "id" | "customerName" | "sta
 export interface Dashboard {
   range: { from: string; to: string };
   appointments: Record<AppointmentStatus, number> & { total: number; upcoming: UpcomingAppointment[] };
-  users: { total: number; active: number; disabled: number; admins: number; staff: number };
+  users: { total: number; active: number; disabled: number; admins: number; staff: number; customers: number; disabledCustomers: number };
 }
 
 export interface ActionState {

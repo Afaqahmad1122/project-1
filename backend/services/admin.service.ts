@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import type { AuthRole } from "../auth/auth-session";
 import { hashPassword } from "../auth/password";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AuthRepository } from "../repositories/auth.repository";
@@ -39,16 +40,16 @@ export class AdminService {
     };
   }
 
-  async listAccounts(afterId: number, limit: number) {
-    const accounts = await this.accounts.listAccounts(afterId, limit);
+  async listAccounts(afterId: number, limit: number, customers: boolean) {
+    const accounts = await this.accounts.listAccounts(afterId, limit, customers);
     const data = accounts.slice(0, limit);
     return { data, nextAfterId: accounts.length > limit ? data.at(-1)?.id ?? null : null };
   }
 
-  async createStaff(email: string, password: string) {
+  async createAccount(email: string, password: string, role: Exclude<AuthRole, "admin">) {
     const passwordHash = await hashPassword(password);
     try {
-      return await this.accounts.createUser(email, passwordHash);
+      return await this.accounts.createUser(email, passwordHash, role);
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
         throw new ConflictException("An account already exists for that email.");

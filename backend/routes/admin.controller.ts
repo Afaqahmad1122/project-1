@@ -3,7 +3,7 @@ import { AdminGuard } from "../admin/admin.guard";
 import { SessionGuard } from "../auth/session.guard";
 import { AdminService } from "../services/admin.service";
 import {
-  accountsQuery, createStaffAccount, dashboardQuery, parseAdminInput, resetStaffPassword, staffStatus,
+  accountsQuery, createManagedAccount, dashboardQuery, parseAdminInput, resetStaffPassword, staffStatus,
 } from "../validation/admin.validation";
 import { resourceId } from "../validation/request.validation";
 
@@ -19,14 +19,14 @@ export class AdminController {
 
   @Get("users")
   listAccounts(@Query() query: unknown) {
-    const { afterId, limit } = parseAdminInput(accountsQuery, query);
-    return this.admin.listAccounts(afterId, limit);
+    const { afterId, limit, role } = parseAdminInput(accountsQuery, query);
+    return this.admin.listAccounts(afterId, limit, role === "customer");
   }
 
   @Post("users")
-  createStaff(@Body() body: unknown) {
-    const { email, password } = parseAdminInput(createStaffAccount, body);
-    return this.admin.createStaff(email, password);
+  createAccount(@Body() body: unknown) {
+    const { email, password, role } = parseAdminInput(createManagedAccount, body);
+    return this.admin.createAccount(email, password, role ?? "staff");
   }
 
   @Patch("users/:id/status")

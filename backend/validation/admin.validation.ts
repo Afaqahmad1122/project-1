@@ -13,9 +13,14 @@ export const dashboardQuery = z.strictObject({
 export const accountsQuery = z.strictObject({
   afterId: resourceId.optional().default(0),
   limit: queryInteger(100).optional().default(25),
+  role: z.literal("customer").optional(),
 });
 
-export const createStaffAccount = z.strictObject({ email: accountEmail, password: newPassword });
+export const createManagedAccount = z.strictObject({
+  email: accountEmail,
+  password: newPassword,
+  role: z.literal("customer").optional(),
+});
 export const staffStatus = z.strictObject({ disabled: z.boolean() });
 export const resetStaffPassword = z.strictObject({ password: newPassword });
 

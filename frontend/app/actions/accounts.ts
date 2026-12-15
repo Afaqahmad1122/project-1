@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { backend, BackendError, requireSession } from "@/lib/backend";
 import type { ActionState } from "@/lib/contracts";
 
-async function saveStaff(path: string, method: "POST" | "PATCH", body: object, notice: string, afterId?: string): Promise<ActionState> {
+async function saveAccount(path: string, method: "POST" | "PATCH", body: object, notice: string, afterId?: string, page = "/staff"): Promise<ActionState> {
   const { token } = await requireSession(true);
   try {
     await backend(path, { token, method, body });
@@ -16,21 +16,27 @@ async function saveStaff(path: string, method: "POST" | "PATCH", body: object, n
   }
 
   if (notice === "password") return { message: "Password reset. The previous sessions were signed out." };
-  revalidatePath("/staff");
+  revalidatePath(page);
   revalidatePath("/dashboard");
   const query = new URLSearchParams({ notice });
   if (afterId) query.set("afterId", afterId);
-  redirect(`/staff?${query}`);
+  redirect(`${page}?${query}`);
 }
 
 export async function createStaff(_previous: ActionState, fields: FormData): Promise<ActionState> {
-  return saveStaff("/admin/users", "POST", { email: fields.get("email"), password: fields.get("password") }, "created");
+  return saveAccount("/admin/users", "POST", { email: fields.get("email"), password: fields.get("password") }, "created");
+}
+
+export async function createCustomer(_previous: ActionState, fields: FormData): Promise<ActionState> {
+  return saveAccount("/admin/users", "POST", {
+    email: fields.get("email"), password: fields.get("password"), role: "customer",
+  }, "created", undefined, "/users");
 }
 
 export async function setStaffStatus(id: number, disabled: boolean, afterId: string | undefined): Promise<ActionState> {
-  return saveStaff(`/admin/users/${id}/status`, "PATCH", { disabled }, disabled ? "disabled" : "enabled", afterId);
+  return saveAccount(`/admin/users/${id}/status`, "PATCH", { disabled }, disabled ? "disabled" : "enabled", afterId);
 }
 
 export async function resetStaffPassword(id: number, _previous: ActionState, fields: FormData): Promise<ActionState> {
-  return saveStaff(`/admin/users/${id}/reset-password`, "POST", { password: fields.get("password") }, "password");
+  return saveAccount(`/admin/users/${id}/reset-password`, "POST", { password: fields.get("password") }, "password");
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { backend, BackendError, requireSession } from "@/lib/backend";
+import { backend, BackendError, requireTeamSession } from "@/lib/backend";
 import type { ActionState, Appointment } from "@/lib/contracts";
 import { fromCalendarTime } from "@/lib/schedule";
 
@@ -18,7 +18,7 @@ function appointmentError(error: unknown): ActionState {
 }
 
 export async function saveAppointment(id: number | null, key: string | undefined, _previous: ActionState, fields: FormData): Promise<ActionState> {
-  const { token } = await requireSession();
+  const { token } = await requireTeamSession();
   const time = text(fields, "startsAt");
   const duration = text(fields, "durationMinutes");
   const startsAt = fromCalendarTime(time);
@@ -66,7 +66,7 @@ export async function saveAppointment(id: number | null, key: string | undefined
 }
 
 export async function changeAppointment(id: number, action: "cancel" | "complete"): Promise<ActionState> {
-  const { token } = await requireSession();
+  const { token } = await requireTeamSession();
   try {
     await backend(`/appointments/${id}/${action}`, { token, method: "POST" });
   } catch (error) {
