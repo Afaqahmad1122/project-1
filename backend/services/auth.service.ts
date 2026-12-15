@@ -28,14 +28,16 @@ export class AuthService {
     if (!(await this.auth.createSession(user, tokenDigest(accessToken), expiresAt))) {
       throw new UnauthorizedException("Invalid email or password.");
     }
-    return { accessToken, tokenType: "Bearer", expiresAt, user: { id: user.id, email: user.email } };
+    return { accessToken, tokenType: "Bearer", expiresAt, user: { id: user.id, email: user.email, role: user.role } };
   }
 
   async verifySession(token: string): Promise<AuthSession | undefined> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
     const tokenHash = tokenDigest(token);
     const session = await this.auth.findSession(tokenHash);
-    if (session) return { user: { id: session.id, email: session.email }, tokenHash, expiresAt: session.expiresAt };
+    if (session) {
+      return { user: { id: session.id, email: session.email, role: session.role }, tokenHash, expiresAt: session.expiresAt };
+    }
   }
 
   async logout(session: AuthSession) {

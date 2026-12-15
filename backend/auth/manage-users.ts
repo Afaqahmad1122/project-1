@@ -29,8 +29,9 @@ async function readPassword(): Promise<string> {
 
 async function manageUsers() {
   const [action, address, ...extra] = process.argv.slice(2);
-  if (extra.length || (action === "prune" && address) || !["create", "reset-password", "disable", "enable", "prune"].includes(action)) {
-    throw new Error("Usage: pnpm auth:user <create|reset-password|disable|enable> <email> or pnpm auth:user prune");
+  const commands = ["create", "create-admin", "promote-admin", "reset-password", "disable", "enable", "prune"];
+  if (extra.length || (action === "prune" && address) || !commands.includes(action)) {
+    throw new Error("Usage: pnpm auth:user <create|create-admin|promote-admin|reset-password|disable|enable> <email> or pnpm auth:user prune");
   }
 
   const database = new DatabaseService();
@@ -45,31 +46,38 @@ async function manageUsers() {
     if (!parsed.success) throw new Error("Provide a valid email address.");
     const email = parsed.data;
 
-    if (action === "create" || action === "reset-password") {
+    if (action === "promote-admin") {
+      if (!(await accounts.promoteAdmin(email))) throw new Error("Account not found.");
+      console.log(`Admin access is configured for ${email}.`);
+      return;
+    }
+
+    if (action === "create" || action === "create-admin" || action === "reset-password") {
       const password = newPassword.safeParse(await readPassword());
       if (!password.success) throw new Error("Use a password between 15 and 128 characters.");
       const passwordHash = await hashPassword(password.data);
-      if (action === "create") {
+      if (action !== "reset-password") {
+        const role = action === "create-admin" ? "admin" : "staff";
         try {
-          await accounts.createUser(email, passwordHash);
+          await accounts.createUser(email, passwordHash, role);
         } catch (error) {
           if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
             throw new Error("An account already exists for that email.");
           }
           throw error;
         }
-        console.log(`Created staff account ${email}.`);
+        console.log(`Created ${role} account ${email}.`);
         return;
       }
 
-      if (!(await accounts.updateAccount(email, { passwordHash }))) throw new Error("Staff account not found.");
+      if (!(await accounts.updateAccount(email, { passwordHash }))) throw new Error("Account not found.");
       console.log(`Updated password and revoked sessions for ${email}.`);
       return;
     }
 
     const disabled = action === "disable";
-    if (!(await accounts.updateAccount(email, { disabled }))) throw new Error("Staff account not found.");
-    console.log(`${disabled ? "Disabled" : "Enabled"} staff account ${email}.`);
+    if (!(await accounts.updateAccount(email, { disabled }))) throw new Error("Account not found.");
+    console.log(`${disabled ? "Disabled" : "Enabled"} account ${email}.`);
   } finally {
     await database.onModuleDestroy();
   }

@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS auth_admins (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  created_at DATETIME(3) NOT NULL DEFAULT (UTC_TIMESTAMP(3)),
+  CONSTRAINT fk_auth_admins_user FOREIGN KEY (user_id) REFERENCES auth_users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
