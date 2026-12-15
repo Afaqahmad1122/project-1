@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
-import { maxDurationMinutes, minuteMs, type Appointment } from "../appointments/appointment";
+import { maxDurationMinutes, minuteMs, type Appointment, type AppointmentStatus } from "../appointments/appointment";
 import { DatabaseService, type SqlParameter } from "../db/database.service";
 import type { CreateAppointment, ListAppointments } from "../validation/appointments.validation";
 
@@ -76,6 +76,17 @@ export class AppointmentsRepository {
     await connection.execute(`
       UPDATE appointments SET status = ?, updated_at = UTC_TIMESTAMP(3) WHERE id = ?
     `, [status, id]);
+  }
+
+  async countByStatus(from: Date, to: Date) {
+    type CountRow = RowDataPacket & { status: AppointmentStatus; amount: number | string };
+    const [rows] = await this.database.execute<CountRow[]>(`
+      SELECT status, COUNT(*) AS amount FROM appointments
+      WHERE starts_at >= ? AND starts_at < ? GROUP BY status
+    `, [from, to]);
+    const counts = { scheduled: 0, completed: 0, cancelled: 0 };
+    for (const { status, amount } of rows) counts[status] = Number(amount);
+    return { ...counts, total: counts.scheduled + counts.completed + counts.cancelled };
   }
 
   async list({ status, from, to, cursor, limit }: ListAppointments): Promise<Appointment[]> {

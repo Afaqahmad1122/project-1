@@ -9,5 +9,6 @@ import { AuthModule } from "../auth/auth.module";
   imports: [DatabaseModule, AuthModule],
   controllers: [AppointmentsController],
   providers: [AppointmentsRepository, AppointmentsService],
+  exports: [AppointmentsRepository],
 })
 export class AppointmentsModule {}

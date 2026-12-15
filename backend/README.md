@@ -41,9 +41,27 @@ Run `pnpm db:migrate` before starting the API. Provision staff accounts locally 
 
 Send the session token as `Authorization: Bearer <accessToken>` on authenticated requests. Sessions expire after 12 hours. Sign-in attempts are limited across API instances by source and account, and HTTP 429 includes a `Retry-After` header. Sign-in and authenticated responses use `Cache-Control: no-store`.
 
+Login and profile responses include the account’s `role`, either `staff` or `admin`.
+
 Use `pnpm auth:user reset-password <email>` to rotate credentials, `pnpm auth:user disable <email>` to suspend access, and `pnpm auth:user enable <email>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
 
 For the auth integration test, set `AUTH_TEST_DB` to a separate disposable MySQL schema that the configured user can access, then run `pnpm test:auth`.
+
+## Admin dashboard API
+
+Sign in through `/auth/login` and send the admin session token in `Authorization: Bearer <accessToken>`. Provision admins locally with `pnpm auth:user create-admin <email>`, or use `pnpm auth:user promote-admin <email>` for an existing account. Promotion preserves the password and revokes existing sessions.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /admin/dashboard` | Appointment counts by status, the next five scheduled appointments, and account totals by role and activity. |
+| `GET /admin/users` | List account summaries. Use `limit` and `afterId` for pagination. |
+| `POST /admin/users` | Create a staff account with `email` and `password`. |
+| `PATCH /admin/users/:id/status` | Enable or disable a staff account with `{"disabled":true}` or `{"disabled":false}`. Disabling revokes sessions. |
+| `POST /admin/users/:id/reset-password` | Set a staff account’s `password` and revoke its sessions. |
+
+Dashboard appointment counts default to the last 30 UTC calendar days, including today. Supply `from` and `to` together as ISO timestamps to select another range. `from` is inclusive and `to` is exclusive. Upcoming appointments and account totals use the current time and account state. For the users list, pass `nextAfterId` as `afterId` to retrieve the next page.
+
+Admins can use the existing appointment endpoints for detailed appointment management. Admin account management uses the local `auth:user` commands.
 
 ## Appointment API
 

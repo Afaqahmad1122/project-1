@@ -11,7 +11,7 @@ function digest(value) {
   return createHash("sha256").update(value).digest();
 }
 
-test("staff sessions, credential rotation, and cross-instance login throttling", { timeout: 60_000 }, async (t) => {
+test("staff sessions, credential rotation, and cross-instance login throttling", { timeout: 90_000 }, async (t) => {
   const testDatabase = process.env.AUTH_TEST_DB;
   assert.ok(testDatabase && testDatabase !== databaseConfig().database, "Set AUTH_TEST_DB to a separate MySQL test schema.");
   process.env.DB_NAME = testDatabase;
@@ -21,6 +21,9 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   const email = `staff-${suffix}@example.test`;
   const unknownEmail = `unknown-${suffix}@example.test`;
   const throttledEmail = `throttle-${suffix}@example.test`;
+  const adminEmail = `admin-${suffix}@example.test`;
+  const managedEmail = `managed-${suffix}@example.test`;
+  const marker = `admin-test-${suffix}`;
   const password = randomBytes(24).toString("base64url");
   const replacement = randomBytes(24).toString("base64url");
   const { connectionLimit, ...config } = databaseConfig();
@@ -28,16 +31,17 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   const apps = [];
   t.after(async () => {
     try {
-      await connection.execute("DELETE FROM auth_users WHERE email = ?", [email]);
-      await connection.execute("DELETE FROM auth_login_limits WHERE bucket IN (?, ?, ?, ?)",
-        [digest("ip:127.0.0.1"), ...[email, unknownEmail, throttledEmail].map((address) => digest(`email:${address}`))]);
+      await connection.execute("DELETE FROM appointments WHERE reason = ?", [marker]);
+      await connection.execute("DELETE FROM auth_users WHERE email IN (?, ?, ?)", [email, adminEmail, managedEmail]);
+      await connection.execute("DELETE FROM auth_login_limits WHERE bucket IN (?, ?, ?, ?, ?, ?)",
+        [digest("ip:127.0.0.1"), ...[email, unknownEmail, throttledEmail, adminEmail, managedEmail].map((address) => digest(`email:${address}`))]);
     } finally {
       await Promise.all([connection.end(), ...apps.map((app) => app.close())]);
     }
   });
 
-  function userCommand(action, input) {
-    const args = action === "prune" ? [action] : [action, email];
+  function userCommand(action, input, address = email) {
+    const args = action === "prune" ? [action] : [action, address];
     execFileSync(process.execPath, [require.resolve("../dist/auth/manage-users.js"), ...args], {
       input: input === undefined ? undefined : `${input}\n`,
     });
@@ -80,6 +84,7 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   assert.equal(signedIn.headers.get("cache-control"), "no-store");
   const { user, accessToken } = signedIn.body;
   assert.equal(user.email, email);
+  assert.equal(user.role, "staff");
   assert.equal(signedIn.body.tokenType, "Bearer");
   assert.match(accessToken, /^[A-Za-z0-9_-]{43}$/);
   assert.ok(Date.parse(signedIn.body.expiresAt) > Date.now());
@@ -124,7 +129,8 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   assert.equal((await me(first, afterReset.body.accessToken)).status, 401);
   assert.equal((await login(second, email, replacement)).status, 401);
   userCommand("enable");
-  assert.equal((await login(first, email, replacement)).status, 200);
+  const staffSession = await login(first, email, replacement);
+  assert.equal(staffSession.status, 200);
 
   const attempts = await Promise.all(Array.from({ length: 14 }, (_, index) =>
     login(index % 2 === 0 ? first : second, throttledEmail, "incorrect password"),
@@ -133,4 +139,98 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   const limited = attempts.filter(({ status }) => status === 429);
   assert.equal(limited.length, 2);
   assert.ok(limited.every(({ headers }) => Number(headers.get("retry-after")) > 0));
+
+  await t.test("admin dashboard access, metrics, and staff management", async () => {
+    const adminPassword = randomBytes(24).toString("base64url");
+    const managedPassword = randomBytes(24).toString("base64url");
+    const rotatedPassword = randomBytes(24).toString("base64url");
+    userCommand("create-admin", adminPassword, adminEmail);
+
+    assert.equal((await request(first, "/admin/dashboard")).status, 401);
+    assert.equal((await request(first, "/admin/dashboard", { token: staffSession.body.accessToken })).status, 403);
+    assert.equal((await request(second, "/admin/users", {
+      method: "POST", token: staffSession.body.accessToken, body: { email: managedEmail, password: managedPassword },
+    })).status, 403);
+    if (serviceToken) assert.equal((await request(second, "/admin/users", { token: serviceToken })).status, 401);
+
+    const signedInAdmin = await login(first, adminEmail, adminPassword);
+    assert.equal(signedInAdmin.status, 200);
+    const { accessToken: adminToken, user: admin } = signedInAdmin.body;
+    assert.equal(admin.role, "admin");
+    assert.equal((await me(second, adminToken)).body.role, "admin");
+
+    const staffBody = { email: managedEmail, password: managedPassword };
+    const createStaff = (base, body = staffBody) => request(base, "/admin/users", { method: "POST", token: adminToken, body });
+    assert.equal((await createStaff(first, { ...staffBody, role: "admin" })).status, 400);
+    const creations = await Promise.all([createStaff(first), createStaff(second)]);
+    assert.deepEqual(creations.map(({ status }) => status).sort(), [201, 409]);
+    const { body: staff } = creations.find(({ status }) => status === 201);
+    assert.deepEqual(Object.keys(staff).sort(), ["createdAt", "disabledAt", "email", "id", "role"]);
+    assert.equal(staff.email, managedEmail);
+    assert.equal(staff.role, "staff");
+
+    const list = await request(first, "/admin/users?limit=1", { token: adminToken });
+    assert.equal(list.status, 200);
+    assert.equal(list.body.data.length, 1);
+    assert.equal(list.body.nextAfterId, list.body.data[0].id);
+    const next = await request(second, `/admin/users?limit=1&afterId=${list.body.nextAfterId}`, { token: adminToken });
+    assert.ok(next.body.data[0].id > list.body.nextAfterId);
+
+    const now = Date.now();
+    const dayMs = 86_400_000;
+    const from = new Date(now - 4 * dayMs);
+    const to = new Date(now - 2 * dayMs);
+    for (const [index, status] of ["scheduled", "completed", "cancelled", "scheduled"].entries()) {
+      const startsAt = index === 3 ? to : new Date(from.getTime() + index * 3_600_000);
+      const endsAt = new Date(startsAt.getTime() + 1_800_000);
+      await connection.execute(`
+        INSERT INTO appointments (customer_name, customer_email, reason, starts_at, ends_at, status)
+        VALUES ('Dashboard Customer', 'customer@example.test', ?, ?, ?, ?)
+      `, [marker, startsAt, endsAt, status]);
+    }
+    const upcoming = await request(first, "/appointments", {
+      method: "POST", token: adminToken, body: {
+        startsAt: new Date(now + 2 * dayMs).toISOString(), durationMinutes: 30,
+        customerName: "Dashboard Customer", customerEmail: "customer@example.test", reason: marker,
+      },
+    });
+    assert.equal(upcoming.status, 201);
+    assert.equal((await request(first, `/admin/dashboard?from=${from.toISOString()}`, { token: adminToken })).status, 400);
+    const range = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+    const dashboard = await request(second, `/admin/dashboard?${range}`, { token: adminToken });
+    assert.equal(dashboard.status, 200);
+    assert.equal(dashboard.headers.get("cache-control"), "no-store");
+    assert.deepEqual(dashboard.body.range, { from: from.toISOString(), to: to.toISOString() });
+    const { upcoming: slots, ...counts } = dashboard.body.appointments;
+    assert.deepEqual(counts, { scheduled: 1, completed: 1, cancelled: 1, total: 3 });
+    assert.deepEqual(Object.keys(slots.find(({ id }) => id === upcoming.body.id)).sort(), ["customerName", "endsAt", "id", "startsAt"]);
+    assert.equal(dashboard.body.users.admins, 1);
+    assert.equal(dashboard.body.users.staff, 2);
+
+    const setDisabled = (id, disabled) => request(first, `/admin/users/${id}/status`, {
+      method: "PATCH", token: adminToken, body: { disabled },
+    });
+    const reset = (id) => request(second, `/admin/users/${id}/reset-password`, {
+      method: "POST", token: adminToken, body: { password: rotatedPassword },
+    });
+    const managed = await login(first, managedEmail, managedPassword);
+    assert.equal(managed.status, 200);
+    assert.equal((await reset(admin.id)).status, 404);
+    assert.equal((await setDisabled(admin.id, true)).status, 404);
+    assert.equal((await reset(staff.id)).status, 204);
+    assert.equal((await me(first, managed.body.accessToken)).status, 401);
+    const rotated = await login(second, managedEmail, rotatedPassword);
+    assert.equal(rotated.status, 200);
+    assert.ok((await setDisabled(staff.id, true)).body.disabledAt);
+    assert.equal((await me(second, rotated.body.accessToken)).status, 401);
+    assert.equal((await login(first, managedEmail, rotatedPassword)).status, 401);
+    assert.equal((await setDisabled(staff.id, false)).body.disabledAt, null);
+    assert.equal((await login(second, managedEmail, rotatedPassword)).status, 200);
+
+    userCommand("promote-admin");
+    assert.equal((await me(second, staffSession.body.accessToken)).status, 401);
+    const promoted = await login(first, email, replacement);
+    assert.equal(promoted.body.user.role, "admin");
+    assert.equal((await request(second, "/admin/dashboard", { token: promoted.body.accessToken })).status, 200);
+  });
 });

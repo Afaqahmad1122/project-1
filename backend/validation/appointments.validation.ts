@@ -1,17 +1,8 @@
-import { BadRequestException } from "@nestjs/common";
 import { z } from "zod";
 import { appointmentStatuses, maxDurationMinutes } from "../appointments/appointment";
+import { dateTime, parseRequest, queryInteger, resourceId } from "./request.validation";
 
-const dateTime = z.iso.datetime({ offset: true })
-  .refine((value) => !/\.\d{4,}/.test(value), "Use at most millisecond precision.")
-  .transform((value) => new Date(value))
-  .refine((value) => value.getUTCFullYear() >= 1000 && value.getUTCFullYear() <= 9999, "Date is outside the supported range.");
-
-function queryInteger(max: number) {
-  return z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().min(1).max(max));
-}
-
-export const appointmentId = queryInteger(4_294_967_295);
+export const appointmentId = resourceId;
 
 const schedule = {
   startsAt: dateTime,
@@ -69,11 +60,5 @@ export type CreateAppointment = z.infer<typeof createAppointment>;
 export type ListAppointments = z.infer<typeof listAppointments>;
 
 export function parseAppointmentInput<T>(schema: z.ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (result.success) return result.data;
-
-  throw new BadRequestException({
-    message: "Invalid appointment request.",
-    issues: result.error.issues.map(({ path, message }) => ({ path: path.join("."), message })),
-  });
+  return parseRequest(schema, input, "Invalid appointment request.");
 }
