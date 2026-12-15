@@ -15,6 +15,7 @@ export function databaseConfig(): PoolOptions {
     user: process.env.DB_USER ?? "project1_app",
     password,
     ssl: caPath ? { ca: readFileSync(caPath), rejectUnauthorized: true } : undefined,
+    timezone: "Z",
     connectTimeout: 5000,
     connectionLimit: 5,
   };
