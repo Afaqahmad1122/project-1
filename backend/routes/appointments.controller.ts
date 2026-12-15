@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
-import { AppointmentAccessGuard } from "../appointments/appointment-access.guard";
+import { AllowAppointmentServiceToken, SessionGuard } from "../auth/session.guard";
 import { AppointmentsService } from "../services/appointments.service";
 import {
   appointmentAvailability, appointmentId, createAppointment, idempotencyKey,
@@ -7,7 +7,8 @@ import {
 } from "../validation/appointments.validation";
 
 @Controller("appointments")
-@UseGuards(AppointmentAccessGuard)
+@UseGuards(SessionGuard)
+@AllowAppointmentServiceToken(true)
 export class AppointmentsController {
   constructor(private readonly appointments: AppointmentsService) {}
 

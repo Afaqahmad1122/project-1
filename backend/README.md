@@ -29,9 +29,25 @@ The development database is `project1`, and the API connects over TLS as `projec
 
 For an endpoint that writes data, validate the request at the route, apply business rules in a service, and perform the database operation in a repository.
 
+## Staff authentication
+
+Run `pnpm db:migrate` before starting the API. Provision staff accounts locally with `pnpm auth:user create staff@example.com`. The command prompts for a password of 15 to 128 characters. The API uses salted scrypt hashes for passwords and stores only a hash of each session token.
+
+| Method and path | Behavior |
+| --- | --- |
+| `POST /auth/login` | Accepts `email` and `password`. Returns a bearer token, its expiry, and the staff account. |
+| `GET /auth/me` | Returns the signed-in staff account. |
+| `POST /auth/logout` | Revokes the current session and returns HTTP 204. |
+
+Send the session token as `Authorization: Bearer <accessToken>` on authenticated requests. Sessions expire after 12 hours. Sign-in attempts are limited across API instances by source and account, and HTTP 429 includes a `Retry-After` header. Sign-in and authenticated responses use `Cache-Control: no-store`.
+
+Use `pnpm auth:user reset-password <email>` to rotate credentials, `pnpm auth:user disable <email>` to suspend access, and `pnpm auth:user enable <email>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
+
+For the auth integration test, set `AUTH_TEST_DB` to a separate disposable MySQL schema that the configured user can access, then run `pnpm test:auth`.
+
 ## Appointment API
 
-From `backend/`, run `pnpm db:migrate` to apply schema changes before starting the API. Set `APPOINTMENTS_API_TOKEN` to a random secret. Use that secret in `Authorization: Bearer <token>` for all appointment endpoints and keep it on the server when integrating the frontend.
+Appointment endpoints accept a staff session bearer token. Trusted server integrations can also use the optional `APPOINTMENTS_API_TOKEN` in the existing `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
 
 | Method and path | Behavior |
 | --- | --- |

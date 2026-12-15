@@ -3,11 +3,11 @@ import { DatabaseModule } from "../db/database.module";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AppointmentsController } from "../routes/appointments.controller";
 import { AppointmentsService } from "../services/appointments.service";
-import { AppointmentAccessGuard } from "./appointment-access.guard";
+import { AuthModule } from "../auth/auth.module";
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, AuthModule],
   controllers: [AppointmentsController],
-  providers: [AppointmentAccessGuard, AppointmentsRepository, AppointmentsService],
+  providers: [AppointmentsRepository, AppointmentsService],
 })
 export class AppointmentsModule {}

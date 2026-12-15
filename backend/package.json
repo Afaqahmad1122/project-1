@@ -8,6 +8,8 @@
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:dev": "nest start --watch --env-file .env",
     "db:migrate": "pnpm build && node --env-file-if-exists=.env dist/db/migrate.js",
+    "auth:user": "pnpm build && node --env-file-if-exists=.env dist/auth/manage-users.js",
+    "test:auth": "pnpm build && node --env-file-if-exists=.env --test test/auth.integration.test.cjs",
     "test:appointments": "pnpm build && node --env-file-if-exists=.env --test test/appointments.integration.test.cjs",
     "mysql:start": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File db/mysql-local.ps1 Start",
     "mysql:stop": "powershell -NoProfile -ExecutionPolicy RemoteSigned -File db/mysql-local.ps1 Stop"
