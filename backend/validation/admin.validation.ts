@@ -10,10 +10,24 @@ export const dashboardQuery = z.strictObject({
   path: ["to"],
 });
 
-export const accountsQuery = z.strictObject({
+const pagination = {
   afterId: resourceId.optional().default(0),
   limit: queryInteger(100).optional().default(25),
+};
+
+export const accountsQuery = z.strictObject({
+  ...pagination,
   role: z.literal("customer").optional(),
+});
+
+export const organizationsQuery = z.strictObject({
+  beforeId: resourceId.optional(),
+  limit: pagination.limit,
+});
+export const createOrganization = z.strictObject({
+  name: z.string().trim().min(1, "Enter an organization name.").max(120),
+  adminEmail: accountEmail,
+  password: newPassword,
 });
 
 export const createManagedAccount = z.strictObject({

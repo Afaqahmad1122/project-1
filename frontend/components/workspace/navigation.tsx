@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronRight, ContactRound, LayoutDashboard, Users } from "lucide-react";
+import { Building2, CalendarDays, ChevronRight, ContactRound, LayoutDashboard, Users } from "lucide-react";
 import type { Role } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
-const destinations = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, admin: true },
-  { href: "/appointments", label: "Appointments", icon: CalendarDays, admin: false },
-  { href: "/users", label: "Users", icon: ContactRound, admin: true },
-  { href: "/staff", label: "Team", icon: Users, admin: true },
+const destinations: { href: string; label: string; icon: typeof Building2; roles: Role[] }[] = [
+  { href: "/organizations", label: "Organizations", icon: Building2, roles: ["super_admin"] },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["admin"] },
+  { href: "/appointments", label: "Appointments", icon: CalendarDays, roles: ["admin", "staff", "customer"] },
+  { href: "/users", label: "Users", icon: ContactRound, roles: ["admin"] },
+  { href: "/staff", label: "Team", icon: Users, roles: ["admin"] },
 ];
 
 export function WorkspaceNav({ role }: { role: Role }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Workspace" className="flex gap-1 overflow-x-auto md:flex-col">
-      {destinations.filter((destination) => !destination.admin || role === "admin").map(({ href, label, icon: Icon }) => {
+      {destinations.filter((destination) => destination.roles.includes(role)).map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined} className={cn(
@@ -32,14 +33,14 @@ export function WorkspaceNav({ role }: { role: Role }) {
   );
 }
 
-export function WorkspaceBreadcrumb() {
+export function WorkspaceBreadcrumb({ workspace }: { workspace: string }) {
   const pathname = usePathname();
   const destination = destinations.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="text-subtle">Workspace</span>
-      <ChevronRight className="size-3.5 text-[#a49cb6]" aria-hidden="true" />
-      <span className="font-semibold text-ink">{destination?.label ?? "Overview"}</span>
+    <div className="flex min-w-0 items-center gap-2 text-sm">
+      <span className="truncate text-subtle" title={workspace}>{workspace}</span>
+      <ChevronRight className="size-3.5 shrink-0 text-[#a49cb6]" aria-hidden="true" />
+      <span className="shrink-0 font-semibold text-ink">{destination?.label ?? "Overview"}</span>
     </div>
   );
 }

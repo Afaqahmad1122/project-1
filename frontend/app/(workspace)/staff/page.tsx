@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ActionDialog } from "@/components/workspace/action-dialog";
 import { Avatar, ButtonLink, EmptyState, Notice, PageHeading } from "@/components/workspace/primitives";
-import { readFromBackend, requireSession } from "@/lib/backend";
+import { readFromBackend, requireOrganizationSession } from "@/lib/backend";
 import type { Account, SearchQuery } from "@/lib/contracts";
 import { formatDate } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ export default function TeamPage({ searchParams }: { searchParams: Promise<Searc
 }
 
 async function TeamContent({ searchParams }: { searchParams: Promise<SearchQuery> }) {
-  const [{ token }, params] = await Promise.all([requireSession(true), searchParams]);
+  const [{ token }, params] = await Promise.all([requireOrganizationSession(true), searchParams]);
   const afterId = typeof params.afterId === "string" && /^[1-9]\d{0,9}$/.test(params.afterId) && Number(params.afterId) <= 4_294_967_295
     ? params.afterId : undefined;
   const query = new URLSearchParams({ limit: "20" });

@@ -10,6 +10,7 @@ export const AllowAppointmentServiceToken = Reflector.createDecorator<boolean>()
 type SessionRequest = {
   headers: { authorization?: string };
   authSession?: AuthSession;
+  appointmentService?: boolean;
 };
 
 @Injectable()
@@ -33,6 +34,7 @@ export class SessionGuard implements CanActivate {
         context.getHandler(), context.getClass(),
       ]);
       if (allowServiceToken && this.serviceTokenHash && timingSafeEqual(tokenDigest(token), this.serviceTokenHash)) {
+        request.appointmentService = true;
         return true;
       }
 

@@ -4,7 +4,7 @@ import { CalendarDays, Clock3, Mail, Phone, Pencil } from "lucide-react";
 import { changeAppointment } from "@/app/actions/appointments";
 import { ActionDialog } from "@/components/workspace/action-dialog";
 import { Avatar, BackLink, ButtonLink, Notice, StatusPill } from "@/components/workspace/primitives";
-import { loadAppointment, requestTime, requireSession } from "@/lib/backend";
+import { loadAppointment, requestTime, requireOrganizationSession } from "@/lib/backend";
 import type { SearchQuery } from "@/lib/contracts";
 import { clockTime, formatDate } from "@/lib/schedule";
 
@@ -23,7 +23,7 @@ export default function AppointmentPage(props: Props) {
 
 async function Detail({ params, searchParams }: Props) {
   const [{ id }, { notice }] = await Promise.all([params, searchParams]);
-  const [appointment, { user }] = await Promise.all([loadAppointment(id), requireSession()]);
+  const [appointment, { user }] = await Promise.all([loadAppointment(id), requireOrganizationSession()]);
   const canManage = user.role !== "customer";
   const message = typeof notice === "string" ? notices.get(notice) : undefined;
   const duration = (Date.parse(appointment.endsAt) - Date.parse(appointment.startsAt)) / 60_000;

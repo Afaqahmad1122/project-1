@@ -5,7 +5,7 @@ import { ArrowRight, CalendarDays, CalendarPlus, ChevronRight } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, ButtonLink, EmptyState, PageHeading, StatusPill } from "@/components/workspace/primitives";
-import { readFromBackend, requireSession } from "@/lib/backend";
+import { readFromBackend, requireOrganizationSession } from "@/lib/backend";
 import type { Appointment, SearchQuery } from "@/lib/contracts";
 import { clockTime, formatDate, fromCalendarTime, shiftDay } from "@/lib/schedule";
 
@@ -22,7 +22,7 @@ function validDay(value: SearchQuery[string]) {
 }
 
 async function AppointmentList({ searchParams }: { searchParams: Promise<SearchQuery> }) {
-  const [{ token, user }, filters] = await Promise.all([requireSession(), searchParams]);
+  const [{ token, user }, filters] = await Promise.all([requireOrganizationSession(), searchParams]);
   const canManage = user.role !== "customer";
   const status = typeof filters.status === "string" && ["scheduled", "completed", "cancelled"].includes(filters.status) ? filters.status : "";
   const from = validDay(filters.from);

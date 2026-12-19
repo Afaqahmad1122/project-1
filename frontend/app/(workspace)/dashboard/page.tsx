@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CalendarPlus, CircleCheck, CircleX, Clock3, UserPlus, Users } from "lucide-react";
 import { Avatar, ButtonLink, EmptyState, StatusPill } from "@/components/workspace/primitives";
-import { readFromBackend, requestTime, requireSession } from "@/lib/backend";
+import { readFromBackend, requestTime, requireOrganizationSession } from "@/lib/backend";
 import type { Dashboard, SearchQuery } from "@/lib/contracts";
 import { calendarDay, clockTime, formatDate, fromCalendarTime, shiftDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
 }
 
 async function DashboardContent({ searchParams }: { searchParams: Promise<SearchQuery> }) {
-  const [{ token }, { period }] = await Promise.all([requireSession(true), searchParams]);
+  const [{ token }, { period }] = await Promise.all([requireOrganizationSession(true), searchParams]);
   const days = periods.find((option) => String(option) === period) ?? 30;
   const today = calendarDay(requestTime());
   const from = fromCalendarTime(`${shiftDay(today, 1 - days)}T00:00`);

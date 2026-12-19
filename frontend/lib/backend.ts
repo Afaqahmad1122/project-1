@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import type { Appointment, User } from "./contracts";
+import type { Appointment, Role, User } from "./contracts";
 
 export const sessionCookie = "daybook_session";
 export const requestTime = cache(() => new Date());
@@ -66,15 +66,35 @@ const readSession = cache(async () => {
   }
 });
 
-export async function requireSession(admin = false) {
+export const workspaceHome: Record<Role, string> = {
+  super_admin: "/organizations",
+  admin: "/dashboard",
+  staff: "/appointments",
+  customer: "/appointments",
+};
+
+export async function requireSession() {
   const session = await readSession();
   if (!session) redirect("/login");
-  if (admin && session.user.role !== "admin") redirect("/appointments");
+  return session;
+}
+
+export async function requireOrganizationSession(admin = false) {
+  const session = await requireSession();
+  if (session.user.role === "super_admin" || (admin && session.user.role !== "admin")) {
+    redirect(workspaceHome[session.user.role]);
+  }
+  return session;
+}
+
+export async function requireSuperAdmin() {
+  const session = await requireSession();
+  if (session.user.role !== "super_admin") redirect(workspaceHome[session.user.role]);
   return session;
 }
 
 export async function requireTeamSession() {
-  const session = await requireSession();
+  const session = await requireOrganizationSession();
   if (session.user.role === "customer") redirect("/appointments");
   return session;
 }
@@ -90,7 +110,7 @@ export async function readFromBackend<T>(path: string, token: string): Promise<T
 
 export async function loadAppointment(id: string) {
   if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 4_294_967_295) notFound();
-  const { token } = await requireSession();
+  const { token } = await requireOrganizationSession();
   try {
     return await readFromBackend<Appointment>(`/appointments/${id}`, token);
   } catch (error) {

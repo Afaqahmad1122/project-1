@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { backend, BackendError, requireSession } from "@/lib/backend";
+import { backend, BackendError, requireOrganizationSession, requireSuperAdmin } from "@/lib/backend";
 import type { ActionState } from "@/lib/contracts";
 
 async function saveAccount(path: string, method: "POST" | "PATCH", body: object, notice: string, afterId?: string, page = "/staff"): Promise<ActionState> {
-  const { token } = await requireSession(true);
+  const { token } = await requireOrganizationSession(true);
   try {
     await backend(path, { token, method, body });
   } catch (error) {
@@ -31,6 +31,21 @@ export async function createCustomer(_previous: ActionState, fields: FormData): 
   return saveAccount("/admin/users", "POST", {
     email: fields.get("email"), password: fields.get("password"), role: "customer",
   }, "created", undefined, "/users");
+}
+
+export async function createOrganization(_previous: ActionState, fields: FormData): Promise<ActionState> {
+  const { token } = await requireSuperAdmin();
+  try {
+    await backend("/platform/organizations", { token, method: "POST", body: {
+      name: fields.get("name"), adminEmail: fields.get("email"), password: fields.get("password"),
+    } });
+  } catch (error) {
+    if (!(error instanceof BackendError)) throw error;
+    if (error.status === 401) redirect("/login");
+    return { error: error.message };
+  }
+  revalidatePath("/organizations");
+  redirect("/organizations?notice=created");
 }
 
 export async function setStaffStatus(id: number, disabled: boolean, afterId: string | undefined): Promise<ActionState> {

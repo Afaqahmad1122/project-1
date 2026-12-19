@@ -42,7 +42,7 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
   });
 
   function userCommand(action, input, address = email) {
-    const args = action === "prune" ? [action] : [action, address];
+    const args = ["prune", "create-super-admin"].includes(action) ? [action] : [action, address];
     execFileSync(process.execPath, [require.resolve("../dist/auth/manage-users.js"), ...args], {
       input: input === undefined ? undefined : `${input}\n`,
     });
@@ -58,10 +58,11 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
 
   const first = await startApi();
   const second = await startApi();
-  async function request(base, path, { method = "GET", body, token } = {}) {
+  async function request(base, path, { method = "GET", body, token, idempotencyKey } = {}) {
     const headers = {};
     if (body) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
+    if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
     const response = await fetch(`${base}${path}`, {
       method, headers, body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15_000),
@@ -270,5 +271,102 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
     const promoted = await login(first, email, replacement);
     assert.equal(promoted.body.user.role, "admin");
     assert.equal((await request(second, "/admin/dashboard", { token: promoted.body.accessToken })).status, 200);
+  });
+
+  await t.test("super admin provisions independent organization workspaces", async (organizationTest) => {
+    const username = "afaqahmadnaeem";
+    const tenantPassword = randomBytes(24).toString("base64url");
+    const adminA = `org-a-${suffix}@example.test`;
+    const adminB = `org-b-${suffix}@example.test`;
+    const staffB = `org-b-staff-${suffix}@example.test`;
+    const customerA = `org-a-customer-${suffix}@example.test`;
+    const names = [`Organization A ${suffix}`, `Organization B ${suffix}`, `Duplicate admin ${suffix}`];
+    userCommand("create-super-admin", tenantPassword);
+    organizationTest.after(async () => {
+      await connection.execute("DELETE FROM appointments WHERE reason = ? AND organization_id <> 1", [marker]);
+      await connection.execute("DELETE FROM auth_users WHERE username = ? OR email IN (?, ?, ?, ?)",
+        [username, adminA, adminB, staffB, customerA]);
+      await connection.execute("DELETE FROM organizations WHERE name IN (?, ?, ?)", names);
+      await connection.execute("DELETE FROM auth_login_limits WHERE bucket IN (?, ?, ?, ?, ?)",
+        [username, adminA, adminB, staffB, customerA].map((address) => digest(`email:${address}`)));
+    });
+
+    const owner = await login(first, username, tenantPassword);
+    assert.equal(owner.status, 200);
+    assert.equal(owner.body.user.role, "super_admin");
+    assert.equal(owner.body.user.username, username);
+    assert.equal(owner.body.user.organizationId, null);
+    const ownerToken = owner.body.accessToken;
+    const organizations = "/platform/organizations";
+    const provision = (base, name, adminEmail, token = ownerToken) => request(base, organizations, {
+      token, method: "POST", body: { name, adminEmail, password: tenantPassword },
+    });
+    assert.equal((await request(first, organizations)).status, 401);
+    assert.equal((await request(first, "/appointments", { token: ownerToken })).status, 403);
+    assert.equal((await request(first, "/admin/dashboard", { token: ownerToken })).status, 403);
+
+    const [orgA, orgB] = await Promise.all([provision(first, names[0], adminA), provision(second, names[1], adminB)]);
+    assert.equal(orgA.status, 201);
+    assert.equal(orgB.status, 201);
+    assert.notEqual(orgA.body.id, orgB.body.id);
+    assert.equal((await provision(first, names[2], adminA)).status, 409);
+    const list = await request(second, organizations, { token: ownerToken });
+    assert.ok(list.body.data.some(({ id, adminEmail }) => id === orgA.body.id && adminEmail === adminA));
+    assert.ok(list.body.data.some(({ id, adminEmail }) => id === orgB.body.id && adminEmail === adminB));
+    assert.ok(list.body.data.every(({ name }) => name !== names[2]));
+    const page = await request(first, `${organizations}?limit=1`, { token: ownerToken });
+    assert.equal(page.body.nextBeforeId, page.body.data[0].id);
+    const next = await request(first, `${organizations}?limit=1&beforeId=${page.body.nextBeforeId}`, { token: ownerToken });
+    assert.ok(next.body.data[0].id < page.body.nextBeforeId);
+
+    const [signedInA, signedInB] = await Promise.all([
+      login(first, adminA, tenantPassword), login(second, adminB, tenantPassword),
+    ]);
+    for (const [result, org] of [[signedInA, orgA], [signedInB, orgB]]) {
+      assert.equal(result.status, 200);
+      assert.equal(result.body.user.role, "admin");
+      assert.equal(result.body.user.organizationId, org.body.id);
+      assert.equal(result.body.user.organizationName, org.body.name);
+    }
+    const tokenA = signedInA.body.accessToken;
+    const tokenB = signedInB.body.accessToken;
+    assert.equal((await request(first, organizations, { token: tokenA })).status, 403);
+    assert.equal((await provision(first, names[2], staffB, tokenA)).status, 403);
+
+    const addAccount = (token, email, role) => request(second, "/admin/users", {
+      token, method: "POST", body: { email, role, password: tenantPassword },
+    });
+    const member = await addAccount(tokenB, staffB);
+    assert.equal(member.status, 201);
+    assert.equal((await addAccount(tokenA, customerA, "customer")).status, 201);
+    const rosterA = await request(first, "/admin/users", { token: tokenA });
+    const rosterB = await request(first, "/admin/users", { token: tokenB });
+    assert.deepEqual(rosterA.body.data.map(({ email }) => email), [adminA]);
+    assert.deepEqual(rosterB.body.data.map(({ email }) => email), [adminB, staffB]);
+    assert.deepEqual((await request(first, "/admin/users?role=customer", { token: tokenB })).body.data, []);
+    assert.equal((await request(first, `/admin/users/${member.body.id}/status`, {
+      token: tokenA, method: "PATCH", body: { disabled: true },
+    })).status, 404);
+
+    const startsAt = new Date(Date.now() + 3_600_000).toISOString();
+    const booking = { startsAt, durationMinutes: 30, customerName: "Shared contact", customerEmail: customerA, reason: marker };
+    const book = (base, token) => request(base, "/appointments", { token, method: "POST", body: booking, idempotencyKey: marker });
+    const bookingA = await book(first, tokenA);
+    const availability = new URLSearchParams({ startsAt, durationMinutes: "30" });
+    assert.equal(bookingA.status, 201);
+    assert.equal((await request(second, `/appointments/availability?${availability}`, { token: tokenB })).body.available, true);
+    const bookingB = await book(second, tokenB);
+    assert.equal(bookingB.status, 201);
+    assert.notEqual(bookingA.body.id, bookingB.body.id);
+    assert.deepEqual((await request(second, "/appointments", { token: tokenA })).body.data.map(({ id }) => id), [bookingA.body.id]);
+    assert.equal((await request(second, `/appointments/${bookingB.body.id}`, { token: tokenA })).status, 404);
+    assert.equal((await request(second, `/appointments/${bookingB.body.id}/cancel`, { token: tokenA, method: "POST" })).status, 404);
+    assert.equal((await request(second, "/admin/dashboard", { token: tokenA })).body.users.staff, 0);
+    assert.equal((await request(second, "/admin/dashboard", { token: tokenB })).body.users.staff, 1);
+
+    const { body: { accessToken: customerToken } } = await login(first, customerA, tenantPassword);
+    const customerBookings = await request(second, "/appointments", { token: customerToken });
+    assert.deepEqual(customerBookings.body.data.map(({ id }) => id), [bookingA.body.id]);
+    assert.equal((await request(first, `/appointments/${bookingB.body.id}`, { token: customerToken })).status, 404);
   });
 });

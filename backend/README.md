@@ -9,6 +9,7 @@ From `backend/`, start the workspace-local MySQL server and then the API.
 ```powershell
 pnpm install
 pnpm mysql:start
+pnpm db:migrate
 pnpm start:dev
 ```
 
@@ -31,25 +32,29 @@ For an endpoint that writes data, validate the request at the route, apply busin
 
 ## Account authentication
 
-Run `pnpm db:migrate` before starting the API. Provision staff accounts locally with `pnpm auth:user create staff@example.com`. The command prompts for a password of 15 to 128 characters. The API uses salted scrypt hashes for passwords and stores only a hash of each session token.
+Run `pnpm db:migrate` before starting the API. Run `pnpm auth:user create-super-admin` once to set the password for `afaqahmadnaeem`. Sign in with that username and use **Organizations → Create organization** to create a workspace and its first administrator account. Organization staff, customer accounts, and appointments belong to that workspace. The migration groups previous accounts and appointments under **Existing workspace**.
+
+The CLI prompts for a password of 15 to 128 characters. The API uses salted scrypt hashes for passwords and stores only a hash of each session token.
 
 | Method and path | Behavior |
 | --- | --- |
-| `POST /auth/login` | Accepts `email` and `password`. Returns a bearer token, its expiry, and the account. |
+| `POST /auth/login` | Accepts `email` and `password`. The `email` field accepts `afaqahmadnaeem` for the super admin. Returns a bearer token, its expiry, and the account. |
 | `GET /auth/me` | Returns the signed-in account. |
 | `POST /auth/logout` | Revokes the current session and returns HTTP 204. |
 
 Send the session token as `Authorization: Bearer <accessToken>` on authenticated requests. Sessions expire after 12 hours. Sign-in attempts are limited across API instances by source and account, and HTTP 429 includes a `Retry-After` header. Sign-in and authenticated responses use `Cache-Control: no-store`.
 
-Login and profile responses include the account’s `role` (`staff`, `admin`, or `customer`).
+Login and profile responses include the account’s `role` (`super_admin`, `admin`, `staff`, or `customer`) and its organization ID and name when applicable.
 
-Use `pnpm auth:user reset-password <email>` to rotate credentials, `pnpm auth:user disable <email>` to suspend access, and `pnpm auth:user enable <email>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
+Use `pnpm auth:user reset-password <email-or-username>` to rotate credentials, `pnpm auth:user disable <email-or-username>` to suspend access, and `pnpm auth:user enable <email-or-username>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
 
 For the auth integration test, set `AUTH_TEST_DB` to a separate disposable MySQL schema that the configured user can access, then run `pnpm test:auth`.
 
 ## Admin dashboard API
 
-Sign in through `/auth/login` and send the admin session token in `Authorization: Bearer <accessToken>`. Provision admins locally with `pnpm auth:user create-admin <email>`, or use `pnpm auth:user promote-admin <email>` for an existing account. Promotion preserves the password and revokes existing sessions.
+The super admin can list organizations at `GET /platform/organizations` and create one at `POST /platform/organizations` with `name`, `adminEmail`, and `password`. The organization and its first admin are created in a single transaction.
+
+Sign in through `/auth/login` and send the organization admin session token in `Authorization: Bearer <accessToken>`. To provision a staff member or admin in **Existing workspace** from the command line, use `pnpm auth:user create <email>` or `pnpm auth:user create-admin <email>`. Use `pnpm auth:user promote-admin <email>` to promote an account within its current organization. Promotion preserves the password and revokes existing sessions.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -65,7 +70,7 @@ Admins can use the existing appointment endpoints for detailed appointment manag
 
 ## Appointment API
 
-Appointment endpoints accept staff and admin session bearer tokens. Customer sessions can list and view bookings whose email matches their account email. Trusted server integrations can also use the optional `APPOINTMENTS_API_TOKEN` in the existing `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
+Appointment endpoints accept staff and admin sessions for their organization. Customer sessions can list and view bookings in their organization whose email matches their account email. Trusted server integrations for **Existing workspace** can use the optional `APPOINTMENTS_API_TOKEN` in the `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
 
 | Method and path | Behavior |
 | --- | --- |

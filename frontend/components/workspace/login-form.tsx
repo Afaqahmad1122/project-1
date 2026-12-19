@@ -17,10 +17,10 @@ export function LoginForm() {
     <form action={action} className="space-y-5">
       {state.error && <Notice error>{state.error}</Notice>}
       <div className="space-y-2">
-        <Label htmlFor="login-email">Email address</Label>
+        <Label htmlFor="login-email">Email address or username</Label>
         <div className="relative">
           <Mail className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#897f9e]" aria-hidden="true" />
-          <Input id="login-email" name="email" type="email" autoComplete="username" maxLength={254} required
+          <Input id="login-email" name="email" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} required
             value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="workspace-input h-11 pl-10" />
         </div>
       </div>

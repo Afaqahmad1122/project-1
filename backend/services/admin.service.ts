@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import type { AuthRole } from "../auth/auth-session";
+import type { OrganizationRole } from "../auth/auth-session";
 import { hashPassword } from "../auth/password";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AuthRepository } from "../repositories/auth.repository";
@@ -15,6 +15,13 @@ function dashboardRange(query: DashboardQuery, now: Date) {
   return { from, to };
 }
 
+function accountConflict(error: unknown): never {
+  if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
+    throw new ConflictException("An account already exists for that email.");
+  }
+  throw error;
+}
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -22,13 +29,13 @@ export class AdminService {
     private readonly appointments: AppointmentsRepository,
   ) {}
 
-  async dashboard(query: DashboardQuery) {
+  async dashboard(organizationId: number, query: DashboardQuery) {
     const now = new Date();
     const range = dashboardRange(query, now);
     const [counts, users, upcoming] = await Promise.all([
-      this.appointments.countByStatus(range.from, range.to),
-      this.accounts.countAccounts(),
-      this.appointments.list({ status: "scheduled", from: now, limit: 5 }),
+      this.appointments.countByStatus(organizationId, range.from, range.to),
+      this.accounts.countAccounts(organizationId),
+      this.appointments.list(organizationId, { status: "scheduled", from: now, limit: 5 }),
     ]);
     return {
       range,
@@ -40,32 +47,44 @@ export class AdminService {
     };
   }
 
-  async listAccounts(afterId: number, limit: number, customers: boolean) {
-    const accounts = await this.accounts.listAccounts(afterId, limit, customers);
+  async listAccounts(organizationId: number, afterId: number, limit: number, customers: boolean) {
+    const accounts = await this.accounts.listAccounts(organizationId, afterId, limit, customers);
     const data = accounts.slice(0, limit);
     return { data, nextAfterId: accounts.length > limit ? data.at(-1)?.id ?? null : null };
   }
 
-  async createAccount(email: string, password: string, role: Exclude<AuthRole, "admin">) {
+  async createAccount(organizationId: number, email: string, password: string, role: Exclude<OrganizationRole, "admin">) {
     const passwordHash = await hashPassword(password);
     try {
-      return await this.accounts.createUser(email, passwordHash, role);
+      return await this.accounts.createUser(email, passwordHash, role, organizationId);
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
-        throw new ConflictException("An account already exists for that email.");
-      }
-      throw error;
+      accountConflict(error);
     }
   }
 
-  async setStaffStatus(id: number, disabled: boolean) {
-    const account = await this.accounts.updateStaffAccount(id, { disabled });
+  async setStaffStatus(organizationId: number, id: number, disabled: boolean) {
+    const account = await this.accounts.updateStaffAccount(organizationId, id, { disabled });
     if (!account) throw new NotFoundException("Staff account not found.");
     return account;
   }
 
-  async resetStaffPassword(id: number, password: string) {
-    const account = await this.accounts.updateStaffAccount(id, { passwordHash: await hashPassword(password) });
+  async resetStaffPassword(organizationId: number, id: number, password: string) {
+    const account = await this.accounts.updateStaffAccount(organizationId, id, { passwordHash: await hashPassword(password) });
     if (!account) throw new NotFoundException("Staff account not found.");
+  }
+
+  async createOrganization(name: string, adminEmail: string, password: string) {
+    const passwordHash = await hashPassword(password);
+    try {
+      return await this.accounts.createOrganization(name, adminEmail, passwordHash);
+    } catch (error) {
+      accountConflict(error);
+    }
+  }
+
+  async listOrganizations(beforeId: number | undefined, limit: number) {
+    const organizations = await this.accounts.listOrganizations(beforeId, limit);
+    const data = organizations.slice(0, limit);
+    return { data, nextBeforeId: organizations.length > limit ? data.at(-1)?.id ?? null : null };
   }
 }

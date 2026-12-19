@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BackLink, PageHeading } from "@/components/workspace/primitives";
 import { AccountForm } from "@/components/workspace/account-form";
-import { requireSession } from "@/lib/backend";
+import { requireOrganizationSession } from "@/lib/backend";
 
 export const metadata: Metadata = { title: "Add team member" };
 
@@ -11,7 +11,7 @@ export default function NewStaffPage() {
 }
 
 async function NewStaff() {
-  await requireSession(true);
+  await requireOrganizationSession(true);
   return (
     <>
       <BackLink href="/staff">Team</BackLink>

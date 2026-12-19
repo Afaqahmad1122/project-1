@@ -4,7 +4,8 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { DatabaseService } from "../db/database.service";
 import { AuthRepository } from "../repositories/auth.repository";
-import { accountEmail, newPassword } from "../validation/auth.validation";
+import { accountEmail, accountLogin, newPassword } from "../validation/auth.validation";
+import { existingOrganizationId, superAdminUsername } from "./auth-session";
 import { hashPassword } from "./password";
 
 async function readPassword(): Promise<string> {
@@ -29,9 +30,9 @@ async function readPassword(): Promise<string> {
 
 async function manageUsers() {
   const [action, address, ...extra] = process.argv.slice(2);
-  const commands = ["create", "create-admin", "promote-admin", "reset-password", "disable", "enable", "prune"];
-  if (extra.length || (action === "prune" && address) || !commands.includes(action)) {
-    throw new Error("Usage: pnpm auth:user <create|create-admin|promote-admin|reset-password|disable|enable> <email> or pnpm auth:user prune");
+  const commands = ["create", "create-admin", "promote-admin", "create-super-admin", "reset-password", "disable", "enable", "prune"];
+  if (extra.length || (["prune", "create-super-admin"].includes(action) && address) || !commands.includes(action)) {
+    throw new Error("Usage: pnpm auth:user <create|create-admin|promote-admin> <email>, <reset-password|disable|enable> <email-or-username>, create-super-admin, or prune");
   }
 
   const database = new DatabaseService();
@@ -42,42 +43,50 @@ async function manageUsers() {
       return;
     }
 
-    const parsed = accountEmail.safeParse(address);
-    if (!parsed.success) throw new Error("Provide a valid email address.");
-    const email = parsed.data;
+    let login: string = superAdminUsername;
+    if (action !== "create-super-admin") {
+      const managesExisting = ["reset-password", "disable", "enable"].includes(action);
+      const parsed = (managesExisting ? accountLogin : accountEmail).safeParse(address);
+      if (!parsed.success) throw new Error("Provide a valid account identifier.");
+      login = parsed.data;
+    }
 
     if (action === "promote-admin") {
-      if (!(await accounts.promoteAdmin(email))) throw new Error("Account not found.");
-      console.log(`Admin access is configured for ${email}.`);
+      if (!(await accounts.promoteAdmin(login))) throw new Error("Account not found.");
+      console.log(`Admin access is configured for ${login}.`);
       return;
     }
 
-    if (action === "create" || action === "create-admin" || action === "reset-password") {
+    if (action === "create" || action === "create-admin" || action === "create-super-admin" || action === "reset-password") {
       const password = newPassword.safeParse(await readPassword());
       if (!password.success) throw new Error("Use a password between 15 and 128 characters.");
       const passwordHash = await hashPassword(password.data);
       if (action !== "reset-password") {
         const role = action === "create-admin" ? "admin" : "staff";
         try {
-          await accounts.createUser(email, passwordHash, role);
+          if (action === "create-super-admin") {
+            await accounts.createSuperAdmin(passwordHash);
+          } else {
+            await accounts.createUser(login, passwordHash, role, existingOrganizationId);
+          }
         } catch (error) {
           if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
-            throw new Error("An account already exists for that email.");
+            throw new Error(`An account already exists for ${login}.`);
           }
           throw error;
         }
-        console.log(`Created ${role} account ${email}.`);
+        console.log(`Created ${action === "create-super-admin" ? "super admin" : role} account ${login}.`);
         return;
       }
 
-      if (!(await accounts.updateAccount(email, { passwordHash }))) throw new Error("Account not found.");
-      console.log(`Updated password and revoked sessions for ${email}.`);
+      if (!(await accounts.updateAccount(login, { passwordHash }))) throw new Error("Account not found.");
+      console.log(`Updated password and revoked sessions for ${login}.`);
       return;
     }
 
     const disabled = action === "disable";
-    if (!(await accounts.updateAccount(email, { disabled }))) throw new Error("Account not found.");
-    console.log(`${disabled ? "Disabled" : "Enabled"} account ${email}.`);
+    if (!(await accounts.updateAccount(login, { disabled }))) throw new Error("Account not found.");
+    console.log(`${disabled ? "Disabled" : "Enabled"} account ${login}.`);
   } finally {
     await database.onModuleDestroy();
   }
