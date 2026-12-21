@@ -4,7 +4,7 @@ import type { OrganizationRequest } from "../auth/auth-session";
 import { SessionGuard } from "../auth/session.guard";
 import { AdminService } from "../services/admin.service";
 import {
-  accountsQuery, createManagedAccount, createOrganization, dashboardQuery, organizationsQuery, parseAdminInput,
+  accountsQuery, beforeIdQuery, createManagedAccount, createOrganization, dashboardQuery, newMedicine, parseAdminInput,
   resetStaffPassword, staffStatus,
 } from "../validation/admin.validation";
 import { resourceId } from "../validation/request.validation";
@@ -17,6 +17,17 @@ export class AdminController {
   @Get("dashboard")
   dashboard(@Req() { organizationId }: OrganizationRequest, @Query() query: unknown) {
     return this.admin.dashboard(organizationId, parseAdminInput(dashboardQuery, query));
+  }
+
+  @Get("medicines")
+  listMedicines(@Req() { organizationId }: OrganizationRequest, @Query() query: unknown) {
+    const { beforeId, limit } = parseAdminInput(beforeIdQuery, query);
+    return this.admin.listMedicines(organizationId, beforeId, limit);
+  }
+
+  @Post("medicines")
+  createMedicine(@Req() { organizationId }: OrganizationRequest, @Body() body: unknown) {
+    return this.admin.createMedicine(organizationId, parseAdminInput(newMedicine, body));
   }
 
   @Get("users")
@@ -52,7 +63,7 @@ export class OrganizationsController {
 
   @Get()
   list(@Query() query: unknown) {
-    const { beforeId, limit } = parseAdminInput(organizationsQuery, query);
+    const { beforeId, limit } = parseAdminInput(beforeIdQuery, query);
     return this.admin.listOrganizations(beforeId, limit);
   }
 

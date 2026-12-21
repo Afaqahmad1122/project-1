@@ -21,6 +21,13 @@ export interface Organization {
   adminEmail: string | null;
 }
 
+export interface Medicine {
+  id: number;
+  name: string;
+  strength: string;
+  dosageForm: string;
+}
+
 export interface Appointment {
   id: number;
   customerName: string;

@@ -3,7 +3,8 @@ import type { OrganizationRole } from "../auth/auth-session";
 import { hashPassword } from "../auth/password";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AuthRepository } from "../repositories/auth.repository";
-import type { DashboardQuery } from "../validation/admin.validation";
+import { MedicinesRepository } from "../repositories/medicines.repository";
+import type { DashboardQuery, NewMedicine } from "../validation/admin.validation";
 
 function dashboardRange(query: DashboardQuery, now: Date) {
   if (query.from && query.to) return { from: query.from, to: query.to };
@@ -15,9 +16,9 @@ function dashboardRange(query: DashboardQuery, now: Date) {
   return { from, to };
 }
 
-function accountConflict(error: unknown): never {
+function handleDuplicate(error: unknown, message: string): never {
   if (error instanceof Error && "code" in error && error.code === "ER_DUP_ENTRY") {
-    throw new ConflictException("An account already exists for that email.");
+    throw new ConflictException(message);
   }
   throw error;
 }
@@ -27,6 +28,7 @@ export class AdminService {
   constructor(
     private readonly accounts: AuthRepository,
     private readonly appointments: AppointmentsRepository,
+    private readonly medicines: MedicinesRepository,
   ) {}
 
   async dashboard(organizationId: number, query: DashboardQuery) {
@@ -58,7 +60,7 @@ export class AdminService {
     try {
       return await this.accounts.createUser(email, passwordHash, role, organizationId);
     } catch (error) {
-      accountConflict(error);
+      handleDuplicate(error, "An account already exists for that email.");
     }
   }
 
@@ -73,12 +75,26 @@ export class AdminService {
     if (!account) throw new NotFoundException("Staff account not found.");
   }
 
+  async listMedicines(organizationId: number, beforeId: number | undefined, limit: number) {
+    const medicines = await this.medicines.list(organizationId, beforeId, limit);
+    const data = medicines.slice(0, limit);
+    return { data, nextBeforeId: medicines.length > limit ? data.at(-1)?.id ?? null : null };
+  }
+
+  async createMedicine(organizationId: number, medicine: NewMedicine) {
+    try {
+      return await this.medicines.create(organizationId, medicine);
+    } catch (error) {
+      handleDuplicate(error, "A medicine with that name, strength, and dosage form already exists.");
+    }
+  }
+
   async createOrganization(name: string, adminEmail: string, password: string) {
     const passwordHash = await hashPassword(password);
     try {
       return await this.accounts.createOrganization(name, adminEmail, passwordHash);
     } catch (error) {
-      accountConflict(error);
+      handleDuplicate(error, "An account already exists for that email.");
     }
   }
 

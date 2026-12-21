@@ -24,12 +24,12 @@ export function ButtonLink({ href, children, variant = "default", className }: {
   return <Link href={href} className={cn(buttonVariants({ variant, size: "lg" }), "workspace-button h-10", className)}>{children}</Link>;
 }
 
-export function PageHeading({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+export function PageHeading({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 className="text-3xl font-semibold tracking-[-.045em] text-ink sm:text-4xl">{title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-subtle">{description}</p>
+        {description && <p className="mt-2 text-sm leading-relaxed text-subtle">{description}</p>}
       </div>
       {action}
     </div>
@@ -67,12 +67,12 @@ export function Avatar({ name, className }: { name: string; className?: string }
   );
 }
 
-export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, description, action }: { icon: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex min-h-56 flex-col items-center justify-center px-5 py-8 text-center">
       <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-violet-soft text-primary [&>svg]:size-5">{icon}</span>
       <p className="font-semibold text-ink">{title}</p>
-      <p className="mt-1 max-w-xs text-sm leading-relaxed text-subtle">{description}</p>
+      {description && <p className="mt-1 max-w-xs text-sm leading-relaxed text-subtle">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

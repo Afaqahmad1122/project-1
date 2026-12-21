@@ -20,10 +20,17 @@ export const accountsQuery = z.strictObject({
   role: z.literal("customer").optional(),
 });
 
-export const organizationsQuery = z.strictObject({
+export const beforeIdQuery = z.strictObject({
   beforeId: resourceId.optional(),
   limit: pagination.limit,
 });
+
+export const newMedicine = z.strictObject({
+  name: z.string().trim().min(1, "Enter a medicine name.").max(120, "Use at most 120 characters for the medicine name."),
+  strength: z.string().trim().max(60, "Use at most 60 characters for the strength.").optional().default(""),
+  dosageForm: z.string().trim().max(60, "Use at most 60 characters for the dosage form.").optional().default(""),
+});
+
 export const createOrganization = z.strictObject({
   name: z.string().trim().min(1, "Enter an organization name.").max(120),
   adminEmail: accountEmail,
@@ -39,6 +46,7 @@ export const staffStatus = z.strictObject({ disabled: z.boolean() });
 export const resetStaffPassword = z.strictObject({ password: newPassword });
 
 export type DashboardQuery = z.infer<typeof dashboardQuery>;
+export type NewMedicine = z.infer<typeof newMedicine>;
 
 export function parseAdminInput<T>(schema: z.ZodType<T>, input: unknown): T {
   return parseRequest(schema, input, "Invalid admin request.");

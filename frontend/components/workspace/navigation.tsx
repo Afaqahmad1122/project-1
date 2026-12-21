@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, ContactRound, LayoutDashboard, Users } from "lucide-react";
+import { Building2, CalendarDays, ChevronRight, ContactRound, LayoutDashboard, Pill, Users } from "lucide-react";
 import type { Role } from "@/lib/contracts";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const destinations: { href: string; label: string; icon: typeof Building2; roles
   { href: "/organizations", label: "Organizations", icon: Building2, roles: ["super_admin"] },
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["admin"] },
   { href: "/appointments", label: "Appointments", icon: CalendarDays, roles: ["admin", "staff", "customer"] },
+  { href: "/medicines", label: "Medicines", icon: Pill, roles: ["admin"] },
   { href: "/users", label: "Users", icon: ContactRound, roles: ["admin"] },
   { href: "/staff", label: "Team", icon: Users, roles: ["admin"] },
 ];
