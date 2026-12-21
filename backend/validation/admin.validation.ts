@@ -25,11 +25,20 @@ export const beforeIdQuery = z.strictObject({
   limit: pagination.limit,
 });
 
-export const newMedicine = z.strictObject({
+const medicineFields = {
   name: z.string().trim().min(1, "Enter a medicine name.").max(120, "Use at most 120 characters for the medicine name."),
-  strength: z.string().trim().max(60, "Use at most 60 characters for the strength.").optional().default(""),
-  dosageForm: z.string().trim().max(60, "Use at most 60 characters for the dosage form.").optional().default(""),
+  strength: z.string().trim().max(60, "Use at most 60 characters for the strength."),
+  dosageForm: z.string().trim().max(60, "Use at most 60 characters for the dosage form."),
+};
+
+export const newMedicine = z.strictObject({
+  ...medicineFields,
+  strength: medicineFields.strength.optional().default(""),
+  dosageForm: medicineFields.dosageForm.optional().default(""),
 });
+
+export const medicineChanges = z.strictObject(medicineFields).partial()
+  .refine((fields) => Object.keys(fields).length > 0, "Enter at least one medicine detail to update.");
 
 export const createOrganization = z.strictObject({
   name: z.string().trim().min(1, "Enter an organization name.").max(120),
@@ -47,6 +56,7 @@ export const resetStaffPassword = z.strictObject({ password: newPassword });
 
 export type DashboardQuery = z.infer<typeof dashboardQuery>;
 export type NewMedicine = z.infer<typeof newMedicine>;
+export type MedicineChanges = z.infer<typeof medicineChanges>;
 
 export function parseAdminInput<T>(schema: z.ZodType<T>, input: unknown): T {
   return parseRequest(schema, input, "Invalid admin request.");

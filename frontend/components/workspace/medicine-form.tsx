@@ -1,17 +1,22 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createMedicine } from "@/app/actions/medicines";
+import { createMedicine, updateMedicine } from "@/app/actions/medicines";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { Medicine } from "@/lib/contracts";
 import { ButtonLink, Notice } from "./primitives";
 
-export function MedicineForm() {
-  const [state, action, pending] = useActionState(createMedicine, {});
-  const [name, setName] = useState("");
-  const [strength, setStrength] = useState("");
-  const [dosageForm, setDosageForm] = useState("");
+export function MedicineForm({ medicine, beforeId }: { medicine?: Medicine; beforeId?: string }) {
+  const save = medicine ? updateMedicine.bind(null, medicine.id, beforeId) : createMedicine;
+  const [state, action, pending] = useActionState(save, {});
+  const [name, setName] = useState(medicine?.name ?? "");
+  const [strength, setStrength] = useState(medicine?.strength ?? "");
+  const [dosageForm, setDosageForm] = useState(medicine?.dosageForm ?? "");
+  const back = beforeId ? `/medicines?beforeId=${beforeId}` : "/medicines";
+  const submitLabel = medicine ? "Save changes" : "Add medicine";
+  const pendingLabel = medicine ? "Saving…" : "Adding…";
 
   return (
     <form action={action} className="workspace-panel max-w-xl">
@@ -36,9 +41,9 @@ export function MedicineForm() {
         </div>
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-7">
-        <ButtonLink href="/medicines" variant="outline">Cancel</ButtonLink>
+        <ButtonLink href={back} variant="outline">Cancel</ButtonLink>
         <Button type="submit" size="lg" className="workspace-button" disabled={pending}>
-          {pending ? "Adding…" : "Add medicine"}
+          {pending ? pendingLabel : submitLabel}
         </Button>
       </div>
     </form>

@@ -4,7 +4,9 @@ import { hashPassword } from "../auth/password";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AuthRepository } from "../repositories/auth.repository";
 import { MedicinesRepository } from "../repositories/medicines.repository";
-import type { DashboardQuery, NewMedicine } from "../validation/admin.validation";
+import type { DashboardQuery, MedicineChanges, NewMedicine } from "../validation/admin.validation";
+
+const duplicateMedicineMessage = "A medicine with that name, strength, and dosage form already exists.";
 
 function dashboardRange(query: DashboardQuery, now: Date) {
   if (query.from && query.to) return { from: query.from, to: query.to };
@@ -85,7 +87,23 @@ export class AdminService {
     try {
       return await this.medicines.create(organizationId, medicine);
     } catch (error) {
-      handleDuplicate(error, "A medicine with that name, strength, and dosage form already exists.");
+      handleDuplicate(error, duplicateMedicineMessage);
+    }
+  }
+
+  async getMedicine(organizationId: number, id: number) {
+    const medicine = await this.medicines.find(organizationId, id);
+    if (!medicine) throw new NotFoundException("Medicine not found.");
+    return medicine;
+  }
+
+  async updateMedicine(organizationId: number, id: number, changes: MedicineChanges) {
+    try {
+      const medicine = await this.medicines.update(organizationId, id, changes);
+      if (!medicine) throw new NotFoundException("Medicine not found.");
+      return medicine;
+    } catch (error) {
+      handleDuplicate(error, duplicateMedicineMessage);
     }
   }
 

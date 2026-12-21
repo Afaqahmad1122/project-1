@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Pill, Plus } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { ButtonLink, EmptyState, Notice, PageHeading } from "@/components/workspace/primitives";
 import { readFromBackend, requireOrganizationSession } from "@/lib/backend";
 import type { Medicine, SearchQuery } from "@/lib/contracts";
+import { isResourceId } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Medicines" };
 
@@ -17,8 +20,7 @@ export default function MedicinesPage({ searchParams }: { searchParams: Promise<
 
 async function MedicinesContent({ searchParams }: { searchParams: Promise<SearchQuery> }) {
   const [{ token }, params] = await Promise.all([requireOrganizationSession(true), searchParams]);
-  const beforeId = typeof params.beforeId === "string" && /^[1-9]\d{0,9}$/.test(params.beforeId) && Number(params.beforeId) <= 4_294_967_295
-    ? params.beforeId : undefined;
+  const beforeId = isResourceId(params.beforeId) ? params.beforeId : undefined;
   const query = beforeId ? `?beforeId=${beforeId}` : "";
   const { data, nextBeforeId } = await readFromBackend<{ data: Medicine[]; nextBeforeId: number | null }>(`/admin/medicines${query}`, token);
 
@@ -26,15 +28,17 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
     <>
       <PageHeading title="Medicines" action={<ButtonLink href="/medicines/new"><Plus aria-hidden="true" /> Add medicine</ButtonLink>} />
       {params.notice === "created" && <Notice>Medicine added.</Notice>}
+      {params.notice === "updated" && <Notice>Medicine updated.</Notice>}
       <div className="workspace-panel overflow-hidden">
         {data.length ? (
           <div className="overflow-x-auto">
-            <table aria-label="Medicines" className="w-full min-w-[360px] table-fixed text-left text-sm">
+            <table aria-label="Medicines" className="w-full min-w-[420px] table-fixed text-left text-sm">
               <thead className="border-b border-line bg-workspace text-xs text-subtle">
                 <tr>
-                  <th scope="col" className="w-1/2 px-5 py-3 font-medium">Name</th>
+                  <th scope="col" className="w-2/5 px-5 py-3 font-medium">Name</th>
                   <th scope="col" className="px-3 py-3 font-medium">Strength</th>
                   <th scope="col" className="px-3 py-3 font-medium">Dosage form</th>
+                  <th scope="col" className="w-20 px-3 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -43,6 +47,10 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
                     <th scope="row" className="px-5 py-3.5 font-semibold wrap-anywhere">{medicine.name}</th>
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.strength || "—"}</td>
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.dosageForm || "—"}</td>
+                    <td className="px-3 py-3.5 text-right">
+                      <Link href={`/medicines/${medicine.id}/edit${query}`} aria-label={`Edit ${medicine.name}`}
+                        className={buttonVariants({ variant: "ghost", size: "sm" })}>Edit</Link>
+                    </td>
                   </tr>
                 ))}
               </tbody>
