@@ -368,5 +368,43 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
     const customerBookings = await request(second, "/appointments", { token: customerToken });
     assert.deepEqual(customerBookings.body.data.map(({ id }) => id), [bookingA.body.id]);
     assert.equal((await request(first, `/appointments/${bookingB.body.id}`, { token: customerToken })).status, 404);
+
+    await organizationTest.test("only organization admins can add and list their own medicines", async (medicineTest) => {
+      medicineTest.after(async () => {
+        await connection.execute("DELETE FROM medicines WHERE organization_id IN (?, ?)", [orgA.body.id, orgB.body.id]);
+      });
+
+      const path = "/admin/medicines";
+      const details = { name: "Example medicine", strength: "10 mg", dosageForm: "Tablet" };
+      const addMedicine = (base, token, body = details) => request(base, path, { method: "POST", token, body });
+      const listMedicines = (token, query = "") => request(second, `${path}${query}`, { token });
+      const staff = await login(first, staffB, tenantPassword);
+      assert.equal(staff.status, 200);
+      assert.equal((await addMedicine(first)).status, 401);
+      for (const token of [staff.body.accessToken, customerToken, ownerToken]) {
+        assert.equal((await addMedicine(first, token)).status, 403);
+        assert.equal((await listMedicines(token)).status, 403);
+      }
+      assert.equal((await addMedicine(first, tokenA, { name: "   " })).status, 400);
+      assert.equal((await addMedicine(first, tokenA, { ...details, organizationId: orgB.body.id })).status, 400);
+
+      const attempts = await Promise.all([addMedicine(first, tokenA), addMedicine(second, tokenA)]);
+      assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+      const { body: medicine } = attempts.find(({ status }) => status === 201);
+      assert.deepEqual(medicine, { id: medicine.id, ...details });
+      assert.equal((await addMedicine(first, tokenA, { ...details, name: " example medicine " })).status, 409);
+      assert.deepEqual((await listMedicines(tokenB)).body, { data: [], nextBeforeId: null });
+      const other = await addMedicine(first, tokenB);
+      assert.equal(other.status, 201);
+      assert.deepEqual((await listMedicines(tokenB)).body.data, [other.body]);
+
+      const newest = await addMedicine(first, tokenA, { name: "Other medicine" });
+      assert.equal(newest.status, 201);
+      assert.deepEqual(newest.body, { id: newest.body.id, name: "Other medicine", strength: "", dosageForm: "" });
+      const firstPage = await listMedicines(tokenA, "?limit=1");
+      assert.deepEqual(firstPage.body, { data: [newest.body], nextBeforeId: newest.body.id });
+      const secondPage = await listMedicines(tokenA, `?limit=1&beforeId=${newest.body.id}`);
+      assert.deepEqual(secondPage.body, { data: [medicine], nextBeforeId: null });
+    });
   });
 });
