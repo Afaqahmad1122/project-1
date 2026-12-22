@@ -68,6 +68,19 @@ Dashboard appointment counts default to the last 30 UTC calendar days, including
 
 Admins can use the existing appointment endpoints for detailed appointment management. Admin account management uses the local `auth:user` commands.
 
+## Medicines API
+
+Use an organization admin session token in `Authorization: Bearer <accessToken>`. The session determines which organization’s catalog the API reads and updates.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /admin/medicines` | List medicines newest first. The default page size is 25 and the maximum `limit` is 100. Pass the response’s `nextBeforeId` as `beforeId` to load the next page. |
+| `POST /admin/medicines` | Create a medicine with a required `name` and optional `strength` and `dosageForm`. Returns HTTP 201 and the saved medicine. |
+| `GET /admin/medicines/:id` | Read a medicine by ID. |
+| `PATCH /admin/medicines/:id` | Update one or more of `name`, `strength`, and `dosageForm`. Omitted fields keep their values. Send an empty string to clear `strength` or `dosageForm`. |
+
+The API trims surrounding whitespace. Names can be up to 120 characters, and strength and dosage form can be up to 60 characters each. A duplicate name, strength, and dosage form in the same organization returns HTTP 409. A medicine ID outside the organization’s catalog returns HTTP 404.
+
 ## Appointment API
 
 Appointment endpoints accept staff and admin sessions for their organization. Customer sessions can list and view bookings in their organization whose email matches their account email. Trusted server integrations for **Existing workspace** can use the optional `APPOINTMENTS_API_TOKEN` in the `Authorization: Bearer <token>` header. Keep the integration token on the server when connecting the frontend.
