@@ -31,8 +31,17 @@ async function readPassword(): Promise<string> {
 async function manageUsers() {
   const [action, address, ...extra] = process.argv.slice(2);
   const commands = ["create", "create-admin", "promote-admin", "create-super-admin", "reset-password", "disable", "enable", "prune"];
-  if (extra.length || (["prune", "create-super-admin"].includes(action) && address) || !commands.includes(action)) {
+  const needsAddress = action !== "prune" && action !== "create-super-admin";
+  if (extra.length || (!needsAddress && address) || !commands.includes(action)) {
     throw new Error("Usage: pnpm auth:user <create|create-admin|promote-admin> <email>, <reset-password|disable|enable> <email-or-username>, create-super-admin, or prune");
+  }
+
+  let login: string = superAdminUsername;
+  if (needsAddress) {
+    const managesExisting = ["reset-password", "disable", "enable"].includes(action);
+    const parsed = (managesExisting ? accountLogin : accountEmail).safeParse(address);
+    if (!parsed.success) throw new Error("Provide a valid account identifier.");
+    login = parsed.data;
   }
 
   const database = new DatabaseService();
@@ -41,14 +50,6 @@ async function manageUsers() {
     if (action === "prune") {
       console.log(`Removed ${await accounts.pruneExpired()} expired authentication records.`);
       return;
-    }
-
-    let login: string = superAdminUsername;
-    if (action !== "create-super-admin") {
-      const managesExisting = ["reset-password", "disable", "enable"].includes(action);
-      const parsed = (managesExisting ? accountLogin : accountEmail).safeParse(address);
-      if (!parsed.success) throw new Error("Provide a valid account identifier.");
-      login = parsed.data;
     }
 
     if (action === "promote-admin") {
