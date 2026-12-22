@@ -8,6 +8,13 @@ import { accountEmail, accountLogin, newPassword } from "../validation/auth.vali
 import { existingOrganizationId, superAdminUsername } from "./auth-session";
 import { hashPassword } from "./password";
 
+const usage = [
+  "Usage: pnpm auth:user <create|create-admin|promote-admin> <email>",
+  "       pnpm auth:user <reset-password|disable|enable> <email-or-username>",
+  "       pnpm auth:user <create-super-admin|prune>",
+  "       pnpm auth:user --help",
+].join("\n");
+
 async function readPassword(): Promise<string> {
   if (!process.stdin.isTTY) return readFileSync(0, "utf8").replace(/\r?\n$/, "");
 
@@ -30,10 +37,15 @@ async function readPassword(): Promise<string> {
 
 async function manageUsers() {
   const [action, address, ...extra] = process.argv.slice(2);
+  if ((action === "--help" || action === "-h") && address === undefined) {
+    console.log(usage);
+    return;
+  }
+
   const commands = ["create", "create-admin", "promote-admin", "create-super-admin", "reset-password", "disable", "enable", "prune"];
   const needsAddress = action !== "prune" && action !== "create-super-admin";
   if (extra.length || (!needsAddress && address) || !commands.includes(action)) {
-    throw new Error("Usage: pnpm auth:user <create|create-admin|promote-admin> <email>, <reset-password|disable|enable> <email-or-username>, create-super-admin, or prune");
+    throw new Error(usage);
   }
 
   let login: string = superAdminUsername;

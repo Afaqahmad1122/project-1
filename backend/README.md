@@ -48,6 +48,8 @@ Login and profile responses include the account’s `role` (`super_admin`, `admi
 
 Use `pnpm auth:user reset-password <email-or-username>` to rotate credentials, `pnpm auth:user disable <email-or-username>` to suspend access, and `pnpm auth:user enable <email-or-username>` to restore access. Password resets and disabling revoke the account’s sessions. Run `pnpm auth:user prune` for routine removal of expired sessions and login counters.
 
+Run `pnpm auth:user --help` to see all user-management commands.
+
 For the auth integration test, set `AUTH_TEST_DB` to a separate disposable MySQL schema that the configured user can access, then run `pnpm test:auth`.
 
 ## Admin dashboard API
