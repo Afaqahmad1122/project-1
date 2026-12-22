@@ -18,14 +18,22 @@ export class MedicinesRepository {
     return { id: result.insertId, ...medicine };
   }
 
-  async list(organizationId: number, beforeId: number | undefined, limit: number) {
-    const cursor = beforeId === undefined ? "" : "AND id < ?";
-    const parameters = beforeId === undefined ? [organizationId, limit + 1] : [organizationId, beforeId, limit + 1];
+  async list(organizationId: number, beforeId: number | undefined, limit: number, search?: string) {
+    const filters = ["organization_id = ?"];
+    const parameters: (string | number)[] = [organizationId];
+    if (beforeId !== undefined) {
+      filters.push("id < ?");
+      parameters.push(beforeId);
+    }
+    if (search) {
+      filters.push("LOCATE(?, name) > 0");
+      parameters.push(search);
+    }
     const [rows] = await this.database.execute<MedicineRow[]>(`
       SELECT ${medicineFields}
-      FROM medicines WHERE organization_id = ? ${cursor}
+      FROM medicines WHERE ${filters.join(" AND ")}
       ORDER BY id DESC LIMIT ?
-    `, parameters);
+    `, [...parameters, limit + 1]);
     return rows;
   }
 

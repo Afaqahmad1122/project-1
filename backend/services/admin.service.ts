@@ -77,8 +77,8 @@ export class AdminService {
     if (!account) throw new NotFoundException("Staff account not found.");
   }
 
-  async listMedicines(organizationId: number, beforeId: number | undefined, limit: number) {
-    const medicines = await this.medicines.list(organizationId, beforeId, limit);
+  async listMedicines(organizationId: number, beforeId: number | undefined, limit: number, search?: string) {
+    const medicines = await this.medicines.list(organizationId, beforeId, limit, search);
     const data = medicines.slice(0, limit);
     return { data, nextBeforeId: medicines.length > limit ? data.at(-1)?.id ?? null : null };
   }

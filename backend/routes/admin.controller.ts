@@ -4,7 +4,7 @@ import type { OrganizationRequest } from "../auth/auth-session";
 import { SessionGuard } from "../auth/session.guard";
 import { AdminService } from "../services/admin.service";
 import {
-  accountsQuery, beforeIdQuery, createManagedAccount, createOrganization, dashboardQuery, medicineChanges,
+  accountsQuery, beforeIdQuery, createManagedAccount, createOrganization, dashboardQuery, medicineChanges, medicinesQuery,
   newMedicine, parseAdminInput, resetStaffPassword, staffStatus,
 } from "../validation/admin.validation";
 import { resourceId } from "../validation/request.validation";
@@ -21,8 +21,8 @@ export class AdminController {
 
   @Get("medicines")
   listMedicines(@Req() { organizationId }: OrganizationRequest, @Query() query: unknown) {
-    const { beforeId, limit } = parseAdminInput(beforeIdQuery, query);
-    return this.admin.listMedicines(organizationId, beforeId, limit);
+    const { beforeId, limit, search } = parseAdminInput(medicinesQuery, query);
+    return this.admin.listMedicines(organizationId, beforeId, limit, search);
   }
 
   @Post("medicines")

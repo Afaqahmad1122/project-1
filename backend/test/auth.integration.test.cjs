@@ -406,6 +406,12 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       const secondPage = await listMedicines(tokenA, `?limit=1&beforeId=${newest.body.id}`);
       assert.deepEqual(secondPage.body, { data: [medicine], nextBeforeId: null });
 
+      assert.deepEqual((await listMedicines(tokenA, "?search=%20EXAM%20&limit=1")).body, { data: [medicine], nextBeforeId: null });
+      assert.deepEqual((await listMedicines(tokenA, "?search=medicine&limit=1")).body, firstPage.body);
+      assert.deepEqual((await listMedicines(tokenA, `?search=medicine&limit=1&beforeId=${newest.body.id}`)).body, secondPage.body);
+      assert.deepEqual((await listMedicines(tokenB, "?search=Other")).body, { data: [], nextBeforeId: null });
+      assert.deepEqual((await listMedicines(tokenA, "?search=%25")).body, { data: [], nextBeforeId: null });
+
       const medicinePath = `${path}/${medicine.id}`;
       const readMedicine = (token) => request(second, medicinePath, { token });
       const editMedicine = (token, body) => request(first, medicinePath, { method: "PATCH", token, body });

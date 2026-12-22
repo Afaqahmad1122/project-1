@@ -25,6 +25,10 @@ export const beforeIdQuery = z.strictObject({
   limit: pagination.limit,
 });
 
+export const medicinesQuery = beforeIdQuery.extend({
+  search: z.string().trim().max(120, "Use at most 120 characters for the search.").optional(),
+});
+
 const medicineFields = {
   name: z.string().trim().min(1, "Enter a medicine name.").max(120, "Use at most 120 characters for the medicine name."),
   strength: z.string().trim().max(60, "Use at most 60 characters for the strength."),

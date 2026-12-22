@@ -76,7 +76,7 @@ Use an organization admin session token in `Authorization: Bearer <accessToken>`
 
 | Method and path | Behavior |
 | --- | --- |
-| `GET /admin/medicines` | List medicines newest first. The default page size is 25 and the maximum `limit` is 100. Pass the response’s `nextBeforeId` as `beforeId` to load the next page. |
+| `GET /admin/medicines` | List medicines newest first. The optional `search` parameter matches part of the name without regard to case. The default page size is 25 and the maximum `limit` is 100. Pass the response’s `nextBeforeId` as `beforeId` with the same search term to load the next page. |
 | `POST /admin/medicines` | Create a medicine with a required `name` and optional `strength` and `dosageForm`. Returns HTTP 201 and the saved medicine. |
 | `GET /admin/medicines/:id` | Read a medicine by ID. |
 | `PATCH /admin/medicines/:id` | Update one or more of `name`, `strength`, and `dosageForm`. Omitted fields keep their values. Send an empty string to clear `strength` or `dosageForm`. |
