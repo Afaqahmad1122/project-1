@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { backend, BackendError, requireOrganizationSession } from "@/lib/backend";
 import type { ActionState } from "@/lib/contracts";
+import { medicineListQuery, type MedicineListFilters } from "@/lib/medicine-list";
 import { isResourceId } from "@/lib/utils";
 
-async function saveMedicine(fields: FormData, edit?: { id: number; beforeId?: string }): Promise<ActionState> {
+async function saveMedicine(fields: FormData, edit?: { id: number; filters: MedicineListFilters }): Promise<ActionState> {
   const { token } = await requireOrganizationSession(true);
   const path = edit ? `/admin/medicines/${edit.id}` : "/admin/medicines";
   try {
@@ -22,11 +23,9 @@ async function saveMedicine(fields: FormData, edit?: { id: number; beforeId?: st
   }
 
   revalidatePath("/medicines");
-  const query = new URLSearchParams({ notice: edit ? "updated" : "created" });
-  if (edit) {
-    revalidatePath(`/medicines/${edit.id}/edit`);
-    if (isResourceId(edit.beforeId)) query.set("beforeId", edit.beforeId);
-  }
+  const query = medicineListQuery(edit?.filters ?? {});
+  query.set("notice", edit ? "updated" : "created");
+  if (edit) revalidatePath(`/medicines/${edit.id}/edit`);
   redirect(`/medicines?${query}`);
 }
 
@@ -34,7 +33,7 @@ export async function createMedicine(_previous: ActionState, fields: FormData): 
   return saveMedicine(fields);
 }
 
-export async function updateMedicine(id: number, beforeId: string | undefined, _previous: ActionState, fields: FormData): Promise<ActionState> {
+export async function updateMedicine(id: number, filters: MedicineListFilters, _previous: ActionState, fields: FormData): Promise<ActionState> {
   if (typeof id !== "number" || !isResourceId(String(id))) return { error: "Medicine not found." };
-  return saveMedicine(fields, { id, beforeId });
+  return saveMedicine(fields, { id, filters });
 }

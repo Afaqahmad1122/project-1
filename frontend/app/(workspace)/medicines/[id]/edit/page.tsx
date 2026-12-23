@@ -20,7 +20,7 @@ export default function EditMedicinePage({ params, searchParams }: EditPageProps
 }
 
 async function EditMedicine({ params, searchParams }: EditPageProps) {
-  const [{ token }, { id }, { beforeId }] = await Promise.all([requireOrganizationSession(true), params, searchParams]);
+  const [{ token }, { id }, { search, beforeId }] = await Promise.all([requireOrganizationSession(true), params, searchParams]);
   if (!isResourceId(id)) notFound();
 
   const medicine = await readFromBackend<Medicine>(`/admin/medicines/${id}`, token).catch((error: unknown) => {
@@ -31,7 +31,7 @@ async function EditMedicine({ params, searchParams }: EditPageProps) {
   return (
     <>
       <PageHeading title="Edit medicine" />
-      <MedicineForm key={medicine.id} medicine={medicine} beforeId={isResourceId(beforeId) ? beforeId : undefined} />
+      <MedicineForm key={medicine.id} medicine={medicine} filters={{ search, beforeId }} />
     </>
   );
 }

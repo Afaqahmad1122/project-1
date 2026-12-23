@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, Pill, Plus } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ButtonLink, EmptyState, Notice, PageHeading } from "@/components/workspace/primitives";
 import { readFromBackend, requireOrganizationSession } from "@/lib/backend";
 import type { Medicine, SearchQuery } from "@/lib/contracts";
-import { isResourceId } from "@/lib/utils";
+import { MEDICINE_SEARCH_MAX_LENGTH, medicineListQuery } from "@/lib/medicine-list";
 
 export const metadata: Metadata = { title: "Medicines" };
 
@@ -20,16 +21,29 @@ export default function MedicinesPage({ searchParams }: { searchParams: Promise<
 
 async function MedicinesContent({ searchParams }: { searchParams: Promise<SearchQuery> }) {
   const [{ token }, params] = await Promise.all([requireOrganizationSession(true), searchParams]);
-  const beforeId = isResourceId(params.beforeId) ? params.beforeId : undefined;
-  const query = beforeId ? `?beforeId=${beforeId}` : "";
-  const { data, nextBeforeId } = await readFromBackend<{ data: Medicine[]; nextBeforeId: number | null }>(`/admin/medicines${query}`, token);
+  const query = medicineListQuery(params);
+  const search = query.get("search") ?? "";
+  const hasCursor = query.has("beforeId");
+  const suffix = query.size ? `?${query}` : "";
+  const firstPage = search ? `/medicines?${medicineListQuery({ search })}` : "/medicines";
+  const { data, nextBeforeId } = await readFromBackend<{ data: Medicine[]; nextBeforeId: number | null }>(`/admin/medicines${suffix}`, token);
 
   return (
     <>
       <PageHeading title="Medicines" action={<ButtonLink href="/medicines/new"><Plus aria-hidden="true" /> Add medicine</ButtonLink>} />
       {params.notice === "created" && <Notice>Medicine added.</Notice>}
       {params.notice === "updated" && <Notice>Medicine updated.</Notice>}
-      <div className="workspace-panel overflow-hidden">
+      <section aria-label="Medicine list" className="workspace-panel overflow-hidden">
+        <form action="/medicines" method="get" role="search" aria-label="Medicines" className="flex flex-wrap items-end gap-3 border-b border-line p-4 sm:p-5">
+          <label className="grid min-w-40 flex-1 gap-2 text-sm font-medium sm:max-w-xs">
+            Search by medicine name
+            <Input key={search} name="search" type="search" defaultValue={search} maxLength={MEDICINE_SEARCH_MAX_LENGTH}
+              className="workspace-input h-10" />
+          </label>
+          <Button type="submit" variant="outline" className="workspace-button h-10">Search</Button>
+          {search && <Link href="/medicines" className="self-center text-sm font-medium text-primary hover:underline">Clear search</Link>}
+        </form>
+
         {data.length ? (
           <div className="overflow-x-auto">
             <table aria-label="Medicines" className="w-full min-w-[420px] table-fixed text-left text-sm">
@@ -48,7 +62,7 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.strength || "—"}</td>
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.dosageForm || "—"}</td>
                     <td className="px-3 py-3.5 text-right">
-                      <Link href={`/medicines/${medicine.id}/edit${query}`} aria-label={`Edit ${medicine.name}`}
+                      <Link href={`/medicines/${medicine.id}/edit${suffix}`} aria-label={`Edit ${medicine.name}`}
                         className={buttonVariants({ variant: "ghost", size: "sm" })}>Edit</Link>
                     </td>
                   </tr>
@@ -56,16 +70,19 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
               </tbody>
             </table>
           </div>
-        ) : <EmptyState icon={<Pill aria-hidden="true" />} title={beforeId ? "No medicines on this page" : "No medicines yet"} />}
-        {(beforeId || nextBeforeId !== null) && (
+        ) : <EmptyState icon={<Pill aria-hidden="true" />}
+          title={hasCursor ? "No medicines on this page" : search ? "No matching medicines" : "No medicines yet"} />}
+        {(hasCursor || nextBeforeId !== null) && (
           <div className="flex items-center justify-between border-t border-line px-5 py-4">
-            {beforeId ? <ButtonLink href="/medicines" variant="outline">First page</ButtonLink> : <span />}
+            {hasCursor ? <ButtonLink href={firstPage} variant="outline">First page</ButtonLink> : <span />}
             {nextBeforeId !== null && (
-              <ButtonLink href={`/medicines?beforeId=${nextBeforeId}`} variant="outline">Next page <ArrowRight aria-hidden="true" /></ButtonLink>
+              <ButtonLink href={`/medicines?${medicineListQuery({ search, beforeId: String(nextBeforeId) })}`} variant="outline">
+                Next page <ArrowRight aria-hidden="true" />
+              </ButtonLink>
             )}
           </div>
         )}
-      </div>
+      </section>
     </>
   );
 }

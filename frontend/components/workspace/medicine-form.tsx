@@ -6,15 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Medicine } from "@/lib/contracts";
+import { medicineListQuery, type MedicineListFilters } from "@/lib/medicine-list";
 import { ButtonLink, Notice } from "./primitives";
 
-export function MedicineForm({ medicine, beforeId }: { medicine?: Medicine; beforeId?: string }) {
-  const save = medicine ? updateMedicine.bind(null, medicine.id, beforeId) : createMedicine;
+export function MedicineForm({ medicine, filters = {} }: { medicine?: Medicine; filters?: MedicineListFilters }) {
+  const save = medicine ? updateMedicine.bind(null, medicine.id, filters) : createMedicine;
   const [state, action, pending] = useActionState(save, {});
   const [name, setName] = useState(medicine?.name ?? "");
   const [strength, setStrength] = useState(medicine?.strength ?? "");
   const [dosageForm, setDosageForm] = useState(medicine?.dosageForm ?? "");
-  const back = beforeId ? `/medicines?beforeId=${beforeId}` : "/medicines";
+  const query = medicineListQuery(filters);
+  const back = query.size ? `/medicines?${query}` : "/medicines";
   const submitLabel = medicine ? "Save changes" : "Add medicine";
   const pendingLabel = medicine ? "Saving…" : "Adding…";
 
