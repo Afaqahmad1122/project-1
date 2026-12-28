@@ -4,7 +4,7 @@ import { hashPassword } from "../auth/password";
 import { AppointmentsRepository } from "../repositories/appointments.repository";
 import { AuthRepository } from "../repositories/auth.repository";
 import { MedicinesRepository } from "../repositories/medicines.repository";
-import type { DashboardQuery, MedicineChanges, NewMedicine } from "../validation/admin.validation";
+import type { DashboardQuery, MedicineChanges, MedicinesQuery, NewMedicine } from "../validation/admin.validation";
 
 const duplicateMedicineMessage = "A medicine with that name, strength, and dosage form already exists.";
 
@@ -77,10 +77,10 @@ export class AdminService {
     if (!account) throw new NotFoundException("Staff account not found.");
   }
 
-  async listMedicines(organizationId: number, beforeId: number | undefined, limit: number, search?: string) {
-    const medicines = await this.medicines.list(organizationId, beforeId, limit, search);
-    const data = medicines.slice(0, limit);
-    return { data, nextBeforeId: medicines.length > limit ? data.at(-1)?.id ?? null : null };
+  async listMedicines(organizationId: number, query: MedicinesQuery) {
+    const medicines = await this.medicines.list(organizationId, query);
+    const data = medicines.slice(0, query.limit);
+    return { data, nextBeforeId: medicines.length > query.limit ? data.at(-1)?.id ?? null : null };
   }
 
   async createMedicine(organizationId: number, medicine: NewMedicine) {

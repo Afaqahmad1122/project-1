@@ -21,8 +21,7 @@ export class AdminController {
 
   @Get("medicines")
   listMedicines(@Req() { organizationId }: OrganizationRequest, @Query() query: unknown) {
-    const { beforeId, limit, search } = parseAdminInput(medicinesQuery, query);
-    return this.admin.listMedicines(organizationId, beforeId, limit, search);
+    return this.admin.listMedicines(organizationId, parseAdminInput(medicinesQuery, query));
   }
 
   @Post("medicines")

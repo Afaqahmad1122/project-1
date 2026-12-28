@@ -440,6 +440,21 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       assert.equal(clearedStock.status, 200);
       assert.deepEqual(clearedStock.body, { ...edit.body, stockQuantity: 0 });
       assert.deepEqual((await listMedicines(tokenB)).body.data, [other.body]);
+
+      const lowStock = await addMedicine(first, tokenA, { name: "Low stock medicine", stockQuantity: 5 });
+      assert.equal(lowStock.status, 201);
+      const stockFilters = "?search=medicine&maxStock=5&limit=1";
+      assert.deepEqual((await listMedicines(tokenA, stockFilters)).body, {
+        data: [lowStock.body], nextBeforeId: lowStock.body.id,
+      });
+      assert.deepEqual((await listMedicines(tokenA, `${stockFilters}&beforeId=${lowStock.body.id}`)).body, {
+        data: [clearedStock.body], nextBeforeId: null,
+      });
+      assert.deepEqual((await listMedicines(tokenA, "?maxStock=0")).body.data, [clearedStock.body]);
+      assert.deepEqual((await listMedicines(tokenB, "?maxStock=5")).body.data, [other.body]);
+      for (const maxStock of ["", "-1", "1.5", "4294967296"]) {
+        assert.equal((await listMedicines(tokenA, `?maxStock=${maxStock}`)).status, 400);
+      }
     });
   });
 });

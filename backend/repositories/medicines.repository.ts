@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { DatabaseService } from "../db/database.service";
-import type { MedicineChanges, NewMedicine } from "../validation/admin.validation";
+import type { MedicineChanges, MedicinesQuery, NewMedicine } from "../validation/admin.validation";
 
 type MedicineRow = RowDataPacket & NewMedicine & { id: number };
 const medicineFields = "id, name, strength, dosage_form AS dosageForm, stock_quantity AS stockQuantity";
@@ -18,7 +18,7 @@ export class MedicinesRepository {
     return { id: result.insertId, ...medicine };
   }
 
-  async list(organizationId: number, beforeId: number | undefined, limit: number, search?: string) {
+  async list(organizationId: number, { beforeId, limit, search, maxStock }: MedicinesQuery) {
     const filters = ["organization_id = ?"];
     const parameters: (string | number)[] = [organizationId];
     if (beforeId !== undefined) {
@@ -28,6 +28,10 @@ export class MedicinesRepository {
     if (search) {
       filters.push("LOCATE(?, name) > 0");
       parameters.push(search);
+    }
+    if (maxStock !== undefined) {
+      filters.push("stock_quantity <= ?");
+      parameters.push(maxStock);
     }
     const [rows] = await this.database.execute<MedicineRow[]>(`
       SELECT ${medicineFields}

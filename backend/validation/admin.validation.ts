@@ -27,6 +27,8 @@ export const beforeIdQuery = z.strictObject({
 
 export const medicinesQuery = beforeIdQuery.extend({
   search: z.string().trim().max(120, "Use at most 120 characters for the search.").optional(),
+  maxStock: z.string().regex(/^(0|[1-9]\d*)$/).transform(Number)
+    .pipe(z.number().int().max(4_294_967_295)).optional(),
 });
 
 const medicineFields = {
@@ -62,6 +64,7 @@ export const staffStatus = z.strictObject({ disabled: z.boolean() });
 export const resetStaffPassword = z.strictObject({ password: newPassword });
 
 export type DashboardQuery = z.infer<typeof dashboardQuery>;
+export type MedicinesQuery = z.infer<typeof medicinesQuery>;
 export type NewMedicine = z.infer<typeof newMedicine>;
 export type MedicineChanges = z.infer<typeof medicineChanges>;
 
