@@ -12,13 +12,15 @@ async function saveMedicine(fields: FormData, edit?: { id: number; initialStockQ
   const quantity = fields.get("stockQuantity");
   if (quantity !== null && (typeof quantity !== "string" || !quantity.trim())) return { error: "Enter a stock quantity." };
   const stockQuantity = quantity === null ? undefined : Number(quantity);
+  const stockChanged = stockQuantity !== undefined && stockQuantity !== (edit?.initialStockQuantity ?? 0);
   const path = edit ? `/admin/medicines/${edit.id}` : "/admin/medicines";
   try {
     await backend(path, { token, method: edit ? "PATCH" : "POST", body: {
       name: fields.get("name"),
       strength: fields.get("strength") ?? "",
       dosageForm: fields.get("dosageForm") ?? "",
-      stockQuantity: stockQuantity === edit?.initialStockQuantity ? undefined : stockQuantity,
+      stockQuantity: stockChanged ? stockQuantity : undefined,
+      stockChangeNote: stockChanged ? fields.get("stockChangeNote") ?? undefined : undefined,
     } });
   } catch (error) {
     if (!(error instanceof BackendError)) throw error;

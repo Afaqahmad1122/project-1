@@ -35,6 +35,7 @@ export interface MedicineStockChange {
   newQuantity: number;
   changedAt: string;
   changedByEmail: string | null;
+  note: string | null;
 }
 
 export interface Appointment {

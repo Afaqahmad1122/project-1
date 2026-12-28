@@ -39,15 +39,25 @@ const medicineFields = {
     .min(0, "Stock quantity cannot be negative.").max(4_294_967_295, "Stock quantity cannot exceed 4,294,967,295."),
 };
 
+const stockChangeNote = z.string().trim().max(240, "Use at most 240 characters for the stock change note.");
+
 export const newMedicine = z.strictObject({
   ...medicineFields,
   strength: medicineFields.strength.optional().default(""),
   dosageForm: medicineFields.dosageForm.optional().default(""),
   stockQuantity: medicineFields.stockQuantity.optional().default(0),
+  stockChangeNote: stockChangeNote.optional(),
+}).refine(({ stockQuantity, stockChangeNote: note }) => !note || stockQuantity > 0, {
+  message: "Enter a starting stock quantity to add a stock change note.",
+  path: ["stockChangeNote"],
 });
 
-export const medicineChanges = z.strictObject(medicineFields).partial()
-  .refine((fields) => Object.keys(fields).length > 0, "Enter at least one medicine detail to update.");
+export const medicineChanges = z.strictObject({ ...medicineFields, stockChangeNote }).partial()
+  .refine((fields) => Object.keys(fields).length > 0, "Enter at least one medicine detail to update.")
+  .refine(({ stockQuantity, stockChangeNote: note }) => note === undefined || stockQuantity !== undefined, {
+    message: "Enter a stock quantity to add a stock change note.",
+    path: ["stockChangeNote"],
+  });
 
 export const createOrganization = z.strictObject({
   name: z.string().trim().min(1, "Enter an organization name.").max(120),

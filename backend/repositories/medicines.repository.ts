@@ -3,31 +3,33 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { DatabaseService } from "../db/database.service";
 import type { MedicineChanges, MedicinesQuery, NewMedicine } from "../validation/admin.validation";
 
-type MedicineRow = RowDataPacket & NewMedicine & { id: number };
+type MedicineRow = RowDataPacket & Omit<NewMedicine, "stockChangeNote"> & { id: number };
 type StockChangeRow = RowDataPacket & {
   id: number;
   previousQuantity: number;
   newQuantity: number;
   changedAt: Date;
   changedByEmail: string | null;
+  note: string | null;
 };
 const medicineFields = "id, name, strength, dosage_form AS dosageForm, stock_quantity AS stockQuantity";
 const selectMedicine = `SELECT ${medicineFields} FROM medicines WHERE organization_id = ? AND id = ?`;
 const insertStockChange = `
-  INSERT INTO medicine_stock_changes (medicine_id, previous_quantity, new_quantity, changed_by_user_id) VALUES (?, ?, ?, ?)
+  INSERT INTO medicine_stock_changes (medicine_id, previous_quantity, new_quantity, changed_by_user_id, note)
+  VALUES (?, ?, ?, ?, ?)
 `;
 
 @Injectable()
 export class MedicinesRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  async create(organizationId: number, medicine: NewMedicine, changedByUserId: number) {
+  async create(organizationId: number, { stockChangeNote, ...medicine }: NewMedicine, changedByUserId: number) {
     return this.database.transaction(async (connection) => {
       const [result] = await connection.execute<ResultSetHeader>(`
         INSERT INTO medicines (organization_id, name, strength, dosage_form, stock_quantity) VALUES (?, ?, ?, ?, ?)
       `, [organizationId, medicine.name, medicine.strength, medicine.dosageForm, medicine.stockQuantity]);
       if (medicine.stockQuantity > 0) {
-        await connection.execute(insertStockChange, [result.insertId, 0, medicine.stockQuantity, changedByUserId]);
+        await connection.execute(insertStockChange, [result.insertId, 0, medicine.stockQuantity, changedByUserId, stockChangeNote || null]);
       }
       return { id: result.insertId, ...medicine };
     });
@@ -64,7 +66,7 @@ export class MedicinesRepository {
   async listStockChanges(organizationId: number, id: number) {
     const [rows] = await this.database.execute<StockChangeRow[]>(`
       SELECT c.id, c.previous_quantity AS previousQuantity, c.new_quantity AS newQuantity,
-             c.changed_at AS changedAt, u.email AS changedByEmail
+             c.changed_at AS changedAt, u.email AS changedByEmail, c.note
       FROM medicines m JOIN medicine_stock_changes c ON c.medicine_id = m.id
       LEFT JOIN auth_users u ON u.id = c.changed_by_user_id AND u.organization_id = m.organization_id
       WHERE m.organization_id = ? AND m.id = ?
@@ -87,7 +89,8 @@ export class MedicinesRepository {
         changes.stockQuantity ?? null, organizationId, id]);
       const [[updated]] = await connection.execute<MedicineRow[]>(selectMedicine, [organizationId, id]);
       if (updated.stockQuantity !== current.stockQuantity) {
-        await connection.execute(insertStockChange, [id, current.stockQuantity, updated.stockQuantity, changedByUserId]);
+        await connection.execute(insertStockChange, [id, current.stockQuantity, updated.stockQuantity,
+          changedByUserId, changes.stockChangeNote || null]);
       }
       return updated;
     });

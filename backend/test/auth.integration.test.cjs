@@ -387,6 +387,7 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       }
       assert.equal((await addMedicine(first, tokenA, { name: "   " })).status, 400);
       assert.equal((await addMedicine(first, tokenA, { ...details, organizationId: orgB.body.id })).status, 400);
+      assert.equal((await addMedicine(first, tokenA, { ...details, stockChangeNote: "Initial shipment" })).status, 400);
 
       const attempts = await Promise.all([addMedicine(first, tokenA), addMedicine(second, tokenA)]);
       assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
@@ -398,7 +399,9 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       assert.equal(other.status, 201);
       assert.deepEqual((await listMedicines(tokenB)).body.data, [other.body]);
 
-      const newest = await addMedicine(first, tokenA, { name: "Other medicine", stockQuantity: 12 });
+      const newest = await addMedicine(first, tokenA, {
+        name: "Other medicine", stockQuantity: 12, stockChangeNote: "  Initial shipment  ",
+      });
       assert.equal(newest.status, 201);
       assert.deepEqual(newest.body, { id: newest.body.id, name: "Other medicine", strength: "", dosageForm: "", stockQuantity: 12 });
       const firstPage = await listMedicines(tokenA, "?limit=1");
@@ -430,11 +433,14 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       assert.deepEqual(quantities(initialStock), [[0, 12]]);
       assert.ok(Number.isFinite(Date.parse(initialStock.body.data[0].changedAt)));
       assert.equal(initialStock.body.data[0].changedByEmail, adminA);
+      assert.equal(initialStock.body.data[0].note, "Initial shipment");
       assert.equal((await editMedicine(tokenB, { stockQuantity: 4 })).status, 404);
       assert.equal((await editMedicine(staff.body.accessToken, { stockQuantity: 4 })).status, 403);
       assert.equal((await editMedicine(tokenA, { organizationId: orgB.body.id })).status, 400);
       assert.equal((await editMedicine(tokenA, { stockQuantity: 2, changedByUserId: signedInB.body.user.id })).status, 400);
       assert.equal((await editMedicine(tokenA, {})).status, 400);
+      assert.equal((await editMedicine(tokenA, { stockChangeNote: "Without a quantity" })).status, 400);
+      assert.equal((await editMedicine(tokenA, { stockQuantity: 3, stockChangeNote: "a".repeat(241) })).status, 400);
       for (const stockQuantity of [-1, 1.5, "4", 4_294_967_296]) {
         assert.equal((await editMedicine(tokenA, { stockQuantity })).status, 400);
       }
@@ -444,17 +450,21 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       assert.deepEqual((await readMedicine(tokenA)).body, medicine);
       assert.deepEqual((await readHistory(tokenA)).body, { data: [] });
 
-      const edit = await editMedicine(tokenA, { name: " Renamed medicine ", dosageForm: "", stockQuantity: 7 });
+      const edit = await editMedicine(tokenA, {
+        name: " Renamed medicine ", dosageForm: "", stockQuantity: 7, stockChangeNote: "  Counted 7 units  ",
+      });
       assert.equal(edit.status, 200);
       assert.deepEqual(edit.body, { ...medicine, name: "Renamed medicine", dosageForm: "", stockQuantity: 7 });
       assert.equal((await editMedicine(tokenA, { name: edit.body.name })).status, 200);
-      assert.equal((await editMedicine(tokenA, { stockQuantity: 7 })).status, 200);
+      assert.equal((await editMedicine(tokenA, { stockQuantity: 7, stockChangeNote: "Resubmitted count" })).status, 200);
       assert.deepEqual((await readMedicine(tokenA)).body, edit.body);
       assert.deepEqual((await listMedicines(tokenA, "?search=renamed")).body.data, [edit.body]);
-      const clearedStock = await editMedicine(tokenA, { stockQuantity: 0 });
+      const clearedStock = await editMedicine(tokenA, { stockQuantity: 0, stockChangeNote: "  " });
       assert.equal(clearedStock.status, 200);
       assert.deepEqual(clearedStock.body, { ...edit.body, stockQuantity: 0 });
-      assert.deepEqual(quantities(await readHistory(tokenA)), [[7, 0], [0, 7]]);
+      const adjustmentHistory = await readHistory(tokenA);
+      assert.deepEqual(quantities(adjustmentHistory), [[7, 0], [0, 7]]);
+      assert.deepEqual(adjustmentHistory.body.data.map(({ note }) => note), [null, "Counted 7 units"]);
       assert.deepEqual((await listMedicines(tokenB)).body.data, [other.body]);
 
       const lowStock = await addMedicine(first, tokenA, { name: "Low stock medicine", stockQuantity: 5 });
