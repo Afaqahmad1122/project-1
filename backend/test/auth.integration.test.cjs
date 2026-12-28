@@ -429,9 +429,11 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       assert.equal(initialStock.status, 200);
       assert.deepEqual(quantities(initialStock), [[0, 12]]);
       assert.ok(Number.isFinite(Date.parse(initialStock.body.data[0].changedAt)));
+      assert.equal(initialStock.body.data[0].changedByEmail, adminA);
       assert.equal((await editMedicine(tokenB, { stockQuantity: 4 })).status, 404);
       assert.equal((await editMedicine(staff.body.accessToken, { stockQuantity: 4 })).status, 403);
       assert.equal((await editMedicine(tokenA, { organizationId: orgB.body.id })).status, 400);
+      assert.equal((await editMedicine(tokenA, { stockQuantity: 2, changedByUserId: signedInB.body.user.id })).status, 400);
       assert.equal((await editMedicine(tokenA, {})).status, 400);
       for (const stockQuantity of [-1, 1.5, "4", 4_294_967_296]) {
         assert.equal((await editMedicine(tokenA, { stockQuantity })).status, 400);
@@ -475,12 +477,29 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
         request(second, medicinePath, { method: "PATCH", token: tokenA, body: { stockQuantity: 8 } }),
       ]);
       assert.deepEqual(concurrentUpdates.map(({ status }) => status), [200, 200]);
-      const [latestChange, firstChange, ...earlierChanges] = quantities(await readHistory(tokenA));
+      const history = await readHistory(tokenA);
+      assert.deepEqual(history.body.data.map(({ changedByEmail }) => changedByEmail), [adminA, adminA, adminA, adminA]);
+      const [latestChange, firstChange, ...earlierChanges] = quantities(history);
       assert.deepEqual([latestChange[1], firstChange[1]].sort((a, b) => a - b), [3, 8]);
       assert.equal(firstChange[0], 0);
       assert.equal(latestChange[0], firstChange[1]);
       assert.equal((await readMedicine(tokenA)).body.stockQuantity, latestChange[1]);
       assert.deepEqual(earlierChanges, [[7, 0], [0, 7]]);
+
+      const updateOther = await request(first, `${path}/${other.body.id}`, {
+        method: "PATCH", token: tokenB, body: { stockQuantity: 2 },
+      });
+      assert.equal(updateOther.status, 200);
+      const otherHistory = await readHistory(tokenB, other.body.id);
+      assert.deepEqual(quantities(otherHistory), [[0, 2]]);
+      assert.equal(otherHistory.body.data[0].changedByEmail, adminB);
+      assert.equal((await readHistory(tokenA, other.body.id)).status, 404);
+
+      const initialChangeId = initialStock.body.data[0].id;
+      await connection.execute("UPDATE medicine_stock_changes SET changed_by_user_id = NULL WHERE id = ?", [initialChangeId]);
+      const legacyHistory = await readHistory(tokenA, newest.body.id);
+      assert.deepEqual(quantities(legacyHistory), [[0, 12]]);
+      assert.equal(legacyHistory.body.data[0].changedByEmail, null);
     });
   });
 });

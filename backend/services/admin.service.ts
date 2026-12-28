@@ -83,9 +83,9 @@ export class AdminService {
     return { data, nextBeforeId: medicines.length > query.limit ? data.at(-1)?.id ?? null : null };
   }
 
-  async createMedicine(organizationId: number, medicine: NewMedicine) {
+  async createMedicine(organizationId: number, medicine: NewMedicine, changedByUserId: number) {
     try {
-      return await this.medicines.create(organizationId, medicine);
+      return await this.medicines.create(organizationId, medicine, changedByUserId);
     } catch (error) {
       handleDuplicate(error, duplicateMedicineMessage);
     }
@@ -102,9 +102,9 @@ export class AdminService {
     return { data: await this.medicines.listStockChanges(organizationId, id) };
   }
 
-  async updateMedicine(organizationId: number, id: number, changes: MedicineChanges) {
+  async updateMedicine(organizationId: number, id: number, changes: MedicineChanges, changedByUserId: number) {
     try {
-      const medicine = await this.medicines.update(organizationId, id, changes);
+      const medicine = await this.medicines.update(organizationId, id, changes, changedByUserId);
       if (!medicine) throw new NotFoundException("Medicine not found.");
       return medicine;
     } catch (error) {

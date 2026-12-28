@@ -42,7 +42,10 @@ async function EditMedicine({ params, searchParams }: EditPageProps) {
           <ol className="divide-y divide-line border-t border-line">
             {stockChanges.map((change) => (
               <li key={change.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm sm:px-7">
-                <span className="font-medium tabular-nums">{change.previousQuantity} to {change.newQuantity} units</span>
+                <div className="min-w-0">
+                  <p className="font-medium tabular-nums">{change.previousQuantity} to {change.newQuantity} units</p>
+                  <p className="mt-1 wrap-anywhere text-xs text-subtle">{change.changedByEmail ?? "Unknown editor"}</p>
+                </div>
                 <time dateTime={change.changedAt} className="text-subtle">
                   {formatDate(change.changedAt, { dateStyle: "medium", timeStyle: "short" })}
                 </time>

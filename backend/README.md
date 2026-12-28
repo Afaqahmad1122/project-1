@@ -79,7 +79,7 @@ Use an organization admin session token in `Authorization: Bearer <accessToken>`
 | `GET /admin/medicines` | List medicines newest first. The optional `search` parameter matches part of the name without regard to case. The optional `maxStock` parameter includes medicines with stock at or below the given whole number from 0 to 4,294,967,295. Use `maxStock=0` for out-of-stock medicines. The default page size is 25 and the maximum `limit` is 100. Pass `nextBeforeId` as `beforeId` with the same filters to load the next page. |
 | `POST /admin/medicines` | Create a medicine with a required `name` and optional `strength`, `dosageForm`, and `stockQuantity`. Returns HTTP 201 and the saved medicine. |
 | `GET /admin/medicines/:id` | Read a medicine by ID. |
-| `GET /admin/medicines/:id/stock-history` | Return the latest 20 stock changes in `data`, newest first. Each entry includes `id`, `previousQuantity`, `newQuantity`, and `changedAt`. |
+| `GET /admin/medicines/:id/stock-history` | Return the latest 20 stock changes in `data`, newest first. Each entry includes `id`, `previousQuantity`, `newQuantity`, `changedAt`, and `changedByEmail`. The email is `null` when the editor was never recorded or the account is no longer accessible to the organization. |
 | `PATCH /admin/medicines/:id` | Update one or more of `name`, `strength`, `dosageForm`, and `stockQuantity`. Omitted fields keep their values. Send an empty string to clear `strength` or `dosageForm`. |
 
 The API trims surrounding whitespace. Names can be up to 120 characters, and strength and dosage form can be up to 60 characters each. A duplicate name, strength, and dosage form in the same organization returns HTTP 409. A medicine ID outside the organization’s catalog returns HTTP 404.

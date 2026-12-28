@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { AdminGuard, SuperAdminGuard } from "../admin/admin.guard";
-import type { OrganizationRequest } from "../auth/auth-session";
+import type { AuthSession, OrganizationRequest } from "../auth/auth-session";
 import { SessionGuard } from "../auth/session.guard";
 import { AdminService } from "../services/admin.service";
 import {
@@ -8,6 +8,8 @@ import {
   newMedicine, parseAdminInput, resetStaffPassword, staffStatus,
 } from "../validation/admin.validation";
 import { resourceId } from "../validation/request.validation";
+
+type AdminRequest = OrganizationRequest & { authSession: AuthSession };
 
 @Controller("admin")
 @UseGuards(SessionGuard, AdminGuard)
@@ -25,8 +27,8 @@ export class AdminController {
   }
 
   @Post("medicines")
-  createMedicine(@Req() { organizationId }: OrganizationRequest, @Body() body: unknown) {
-    return this.admin.createMedicine(organizationId, parseAdminInput(newMedicine, body));
+  createMedicine(@Req() { organizationId, authSession }: AdminRequest, @Body() body: unknown) {
+    return this.admin.createMedicine(organizationId, parseAdminInput(newMedicine, body), authSession.user.id);
   }
 
   @Get("medicines/:id")
@@ -40,8 +42,10 @@ export class AdminController {
   }
 
   @Patch("medicines/:id")
-  updateMedicine(@Req() { organizationId }: OrganizationRequest, @Param("id") id: string, @Body() body: unknown) {
-    return this.admin.updateMedicine(organizationId, parseAdminInput(resourceId, id), parseAdminInput(medicineChanges, body));
+  updateMedicine(@Req() { organizationId, authSession }: AdminRequest, @Param("id") id: string, @Body() body: unknown) {
+    return this.admin.updateMedicine(
+      organizationId, parseAdminInput(resourceId, id), parseAdminInput(medicineChanges, body), authSession.user.id,
+    );
   }
 
   @Get("users")
