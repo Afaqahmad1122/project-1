@@ -4,7 +4,7 @@ import { DatabaseService } from "../db/database.service";
 import type { MedicineChanges, NewMedicine } from "../validation/admin.validation";
 
 type MedicineRow = RowDataPacket & NewMedicine & { id: number };
-const medicineFields = "id, name, strength, dosage_form AS dosageForm";
+const medicineFields = "id, name, strength, dosage_form AS dosageForm, stock_quantity AS stockQuantity";
 const selectMedicine = `SELECT ${medicineFields} FROM medicines WHERE organization_id = ? AND id = ?`;
 
 @Injectable()
@@ -13,8 +13,8 @@ export class MedicinesRepository {
 
   async create(organizationId: number, medicine: NewMedicine) {
     const [result] = await this.database.execute<ResultSetHeader>(`
-      INSERT INTO medicines (organization_id, name, strength, dosage_form) VALUES (?, ?, ?, ?)
-    `, [organizationId, medicine.name, medicine.strength, medicine.dosageForm]);
+      INSERT INTO medicines (organization_id, name, strength, dosage_form, stock_quantity) VALUES (?, ?, ?, ?, ?)
+    `, [organizationId, medicine.name, medicine.strength, medicine.dosageForm, medicine.stockQuantity]);
     return { id: result.insertId, ...medicine };
   }
 
@@ -46,9 +46,11 @@ export class MedicinesRepository {
     return this.database.transaction(async (connection) => {
       await connection.execute(`
         UPDATE medicines
-        SET name = COALESCE(?, name), strength = COALESCE(?, strength), dosage_form = COALESCE(?, dosage_form)
+        SET name = COALESCE(?, name), strength = COALESCE(?, strength),
+            dosage_form = COALESCE(?, dosage_form), stock_quantity = COALESCE(?, stock_quantity)
         WHERE organization_id = ? AND id = ?
-      `, [changes.name ?? null, changes.strength ?? null, changes.dosageForm ?? null, organizationId, id]);
+      `, [changes.name ?? null, changes.strength ?? null, changes.dosageForm ?? null,
+        changes.stockQuantity ?? null, organizationId, id]);
       const [rows] = await connection.execute<MedicineRow[]>(selectMedicine, [organizationId, id]);
       return rows.at(0);
     });

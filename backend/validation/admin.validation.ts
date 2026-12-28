@@ -33,12 +33,15 @@ const medicineFields = {
   name: z.string().trim().min(1, "Enter a medicine name.").max(120, "Use at most 120 characters for the medicine name."),
   strength: z.string().trim().max(60, "Use at most 60 characters for the strength."),
   dosageForm: z.string().trim().max(60, "Use at most 60 characters for the dosage form."),
+  stockQuantity: z.number("Enter a stock quantity.").int("Enter a whole number for stock quantity.")
+    .min(0, "Stock quantity cannot be negative.").max(4_294_967_295, "Stock quantity cannot exceed 4,294,967,295."),
 };
 
 export const newMedicine = z.strictObject({
   ...medicineFields,
   strength: medicineFields.strength.optional().default(""),
   dosageForm: medicineFields.dosageForm.optional().default(""),
+  stockQuantity: medicineFields.stockQuantity.optional().default(0),
 });
 
 export const medicineChanges = z.strictObject(medicineFields).partial()

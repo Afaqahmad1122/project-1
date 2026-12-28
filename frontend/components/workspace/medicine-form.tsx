@@ -10,11 +10,12 @@ import { medicineListQuery, type MedicineListFilters } from "@/lib/medicine-list
 import { ButtonLink, Notice } from "./primitives";
 
 export function MedicineForm({ medicine, filters = {} }: { medicine?: Medicine; filters?: MedicineListFilters }) {
-  const save = medicine ? updateMedicine.bind(null, medicine.id, filters) : createMedicine;
+  const save = medicine ? updateMedicine.bind(null, medicine.id, medicine.stockQuantity, filters) : createMedicine;
   const [state, action, pending] = useActionState(save, {});
   const [name, setName] = useState(medicine?.name ?? "");
   const [strength, setStrength] = useState(medicine?.strength ?? "");
   const [dosageForm, setDosageForm] = useState(medicine?.dosageForm ?? "");
+  const [stockQuantity, setStockQuantity] = useState(String(medicine?.stockQuantity ?? 0));
   const query = medicineListQuery(filters);
   const back = query.size ? `/medicines?${query}` : "/medicines";
   const submitLabel = medicine ? "Save changes" : "Add medicine";
@@ -40,6 +41,12 @@ export function MedicineForm({ medicine, filters = {} }: { medicine?: Medicine; 
             <Input id="medicine-form" name="dosageForm" maxLength={60} value={dosageForm}
               onChange={(event) => setDosageForm(event.target.value)} className="workspace-input h-11" />
           </div>
+        </div>
+        <div className="space-y-2 sm:max-w-48">
+          <Label htmlFor="medicine-stock">Stock quantity</Label>
+          <Input id="medicine-stock" name="stockQuantity" type="number" min={0} max={4_294_967_295} step={1}
+            value={stockQuantity} onChange={(event) => setStockQuantity(event.target.value)}
+            required className="workspace-input h-11" />
         </div>
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-7">

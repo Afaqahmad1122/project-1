@@ -26,6 +26,7 @@ export interface Medicine {
   name: string;
   strength: string;
   dosageForm: string;
+  stockQuantity: number;
 }
 
 export interface Appointment {

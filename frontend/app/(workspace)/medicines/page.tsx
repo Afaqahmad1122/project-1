@@ -46,12 +46,13 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
 
         {data.length ? (
           <div className="overflow-x-auto">
-            <table aria-label="Medicines" className="w-full min-w-[420px] table-fixed text-left text-sm">
+            <table aria-label="Medicines" className="w-full min-w-[540px] table-fixed text-left text-sm">
               <thead className="border-b border-line bg-workspace text-xs text-subtle">
                 <tr>
                   <th scope="col" className="w-2/5 px-5 py-3 font-medium">Name</th>
                   <th scope="col" className="px-3 py-3 font-medium">Strength</th>
                   <th scope="col" className="px-3 py-3 font-medium">Dosage form</th>
+                  <th scope="col" className="w-28 px-3 py-3 text-right font-medium">In stock</th>
                   <th scope="col" className="w-20 px-3 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
@@ -61,6 +62,7 @@ async function MedicinesContent({ searchParams }: { searchParams: Promise<Search
                     <th scope="row" className="px-5 py-3.5 font-semibold wrap-anywhere">{medicine.name}</th>
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.strength || "—"}</td>
                     <td className="px-3 py-3.5 wrap-anywhere text-subtle">{medicine.dosageForm || "—"}</td>
+                    <td className="px-3 py-3.5 text-right tabular-nums">{medicine.stockQuantity}</td>
                     <td className="px-3 py-3.5 text-right">
                       <Link href={`/medicines/${medicine.id}/edit${suffix}`} aria-label={`Edit ${medicine.name}`}
                         className={buttonVariants({ variant: "ghost", size: "sm" })}>Edit</Link>
