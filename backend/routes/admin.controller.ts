@@ -34,6 +34,11 @@ export class AdminController {
     return this.admin.getMedicine(organizationId, parseAdminInput(resourceId, id));
   }
 
+  @Get("medicines/:id/stock-history")
+  getMedicineStockHistory(@Req() { organizationId }: OrganizationRequest, @Param("id") id: string) {
+    return this.admin.getMedicineStockHistory(organizationId, parseAdminInput(resourceId, id));
+  }
+
   @Patch("medicines/:id")
   updateMedicine(@Req() { organizationId }: OrganizationRequest, @Param("id") id: string, @Body() body: unknown) {
     return this.admin.updateMedicine(organizationId, parseAdminInput(resourceId, id), parseAdminInput(medicineChanges, body));

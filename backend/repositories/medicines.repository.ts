@@ -4,18 +4,27 @@ import { DatabaseService } from "../db/database.service";
 import type { MedicineChanges, MedicinesQuery, NewMedicine } from "../validation/admin.validation";
 
 type MedicineRow = RowDataPacket & NewMedicine & { id: number };
+type StockChangeRow = RowDataPacket & { id: number; previousQuantity: number; newQuantity: number; changedAt: Date };
 const medicineFields = "id, name, strength, dosage_form AS dosageForm, stock_quantity AS stockQuantity";
 const selectMedicine = `SELECT ${medicineFields} FROM medicines WHERE organization_id = ? AND id = ?`;
+const insertStockChange = `
+  INSERT INTO medicine_stock_changes (medicine_id, previous_quantity, new_quantity) VALUES (?, ?, ?)
+`;
 
 @Injectable()
 export class MedicinesRepository {
   constructor(private readonly database: DatabaseService) {}
 
   async create(organizationId: number, medicine: NewMedicine) {
-    const [result] = await this.database.execute<ResultSetHeader>(`
-      INSERT INTO medicines (organization_id, name, strength, dosage_form, stock_quantity) VALUES (?, ?, ?, ?, ?)
-    `, [organizationId, medicine.name, medicine.strength, medicine.dosageForm, medicine.stockQuantity]);
-    return { id: result.insertId, ...medicine };
+    return this.database.transaction(async (connection) => {
+      const [result] = await connection.execute<ResultSetHeader>(`
+        INSERT INTO medicines (organization_id, name, strength, dosage_form, stock_quantity) VALUES (?, ?, ?, ?, ?)
+      `, [organizationId, medicine.name, medicine.strength, medicine.dosageForm, medicine.stockQuantity]);
+      if (medicine.stockQuantity > 0) {
+        await connection.execute(insertStockChange, [result.insertId, 0, medicine.stockQuantity]);
+      }
+      return { id: result.insertId, ...medicine };
+    });
   }
 
   async list(organizationId: number, { beforeId, limit, search, maxStock }: MedicinesQuery) {
@@ -46,8 +55,21 @@ export class MedicinesRepository {
     return rows.at(0);
   }
 
+  async listStockChanges(organizationId: number, id: number) {
+    const [rows] = await this.database.execute<StockChangeRow[]>(`
+      SELECT c.id, c.previous_quantity AS previousQuantity, c.new_quantity AS newQuantity, c.changed_at AS changedAt
+      FROM medicines m JOIN medicine_stock_changes c ON c.medicine_id = m.id
+      WHERE m.organization_id = ? AND m.id = ?
+      ORDER BY c.id DESC LIMIT 20
+    `, [organizationId, id]);
+    return rows;
+  }
+
   async update(organizationId: number, id: number, changes: MedicineChanges) {
     return this.database.transaction(async (connection) => {
+      const [[current]] = await connection.execute<MedicineRow[]>(`${selectMedicine} FOR UPDATE`, [organizationId, id]);
+      if (!current) return;
+
       await connection.execute(`
         UPDATE medicines
         SET name = COALESCE(?, name), strength = COALESCE(?, strength),
@@ -55,8 +77,11 @@ export class MedicinesRepository {
         WHERE organization_id = ? AND id = ?
       `, [changes.name ?? null, changes.strength ?? null, changes.dosageForm ?? null,
         changes.stockQuantity ?? null, organizationId, id]);
-      const [rows] = await connection.execute<MedicineRow[]>(selectMedicine, [organizationId, id]);
-      return rows.at(0);
+      const [[updated]] = await connection.execute<MedicineRow[]>(selectMedicine, [organizationId, id]);
+      if (updated.stockQuantity !== current.stockQuantity) {
+        await connection.execute(insertStockChange, [id, current.stockQuantity, updated.stockQuantity]);
+      }
+      return updated;
     });
   }
 }

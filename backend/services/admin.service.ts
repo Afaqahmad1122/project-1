@@ -97,6 +97,11 @@ export class AdminService {
     return medicine;
   }
 
+  async getMedicineStockHistory(organizationId: number, id: number) {
+    await this.getMedicine(organizationId, id);
+    return { data: await this.medicines.listStockChanges(organizationId, id) };
+  }
+
   async updateMedicine(organizationId: number, id: number, changes: MedicineChanges) {
     try {
       const medicine = await this.medicines.update(organizationId, id, changes);

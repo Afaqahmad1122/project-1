@@ -29,6 +29,13 @@ export interface Medicine {
   stockQuantity: number;
 }
 
+export interface MedicineStockChange {
+  id: number;
+  previousQuantity: number;
+  newQuantity: number;
+  changedAt: string;
+}
+
 export interface Appointment {
   id: number;
   customerName: string;

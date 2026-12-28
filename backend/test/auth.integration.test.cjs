@@ -415,9 +415,20 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       const medicinePath = `${path}/${medicine.id}`;
       const readMedicine = (token) => request(second, medicinePath, { token });
       const editMedicine = (token, body) => request(first, medicinePath, { method: "PATCH", token, body });
+      const readHistory = (token, id = medicine.id) => request(second, `${path}/${id}/stock-history`, { token });
+      const quantities = (response) => response.body.data.map(({ previousQuantity, newQuantity }) => [previousQuantity, newQuantity]);
       assert.deepEqual((await readMedicine(tokenA)).body, medicine);
       assert.equal((await readMedicine(tokenB)).status, 404);
       assert.equal((await readMedicine(staff.body.accessToken)).status, 403);
+      assert.equal((await readHistory()).status, 401);
+      assert.equal((await readHistory(staff.body.accessToken)).status, 403);
+      assert.equal((await readHistory(tokenB)).status, 404);
+      assert.equal((await readHistory(tokenA, "bad-id")).status, 400);
+      assert.deepEqual((await readHistory(tokenA)).body, { data: [] });
+      const initialStock = await readHistory(tokenA, newest.body.id);
+      assert.equal(initialStock.status, 200);
+      assert.deepEqual(quantities(initialStock), [[0, 12]]);
+      assert.ok(Number.isFinite(Date.parse(initialStock.body.data[0].changedAt)));
       assert.equal((await editMedicine(tokenB, { stockQuantity: 4 })).status, 404);
       assert.equal((await editMedicine(staff.body.accessToken, { stockQuantity: 4 })).status, 403);
       assert.equal((await editMedicine(tokenA, { organizationId: orgB.body.id })).status, 400);
@@ -426,19 +437,22 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
         assert.equal((await editMedicine(tokenA, { stockQuantity })).status, 400);
       }
 
-      const conflict = await editMedicine(tokenA, { name: newest.body.name, strength: "", dosageForm: "" });
+      const conflict = await editMedicine(tokenA, { name: newest.body.name, strength: "", dosageForm: "", stockQuantity: 9 });
       assert.equal(conflict.status, 409);
       assert.deepEqual((await readMedicine(tokenA)).body, medicine);
+      assert.deepEqual((await readHistory(tokenA)).body, { data: [] });
 
       const edit = await editMedicine(tokenA, { name: " Renamed medicine ", dosageForm: "", stockQuantity: 7 });
       assert.equal(edit.status, 200);
       assert.deepEqual(edit.body, { ...medicine, name: "Renamed medicine", dosageForm: "", stockQuantity: 7 });
       assert.equal((await editMedicine(tokenA, { name: edit.body.name })).status, 200);
+      assert.equal((await editMedicine(tokenA, { stockQuantity: 7 })).status, 200);
       assert.deepEqual((await readMedicine(tokenA)).body, edit.body);
       assert.deepEqual((await listMedicines(tokenA, "?search=renamed")).body.data, [edit.body]);
       const clearedStock = await editMedicine(tokenA, { stockQuantity: 0 });
       assert.equal(clearedStock.status, 200);
       assert.deepEqual(clearedStock.body, { ...edit.body, stockQuantity: 0 });
+      assert.deepEqual(quantities(await readHistory(tokenA)), [[7, 0], [0, 7]]);
       assert.deepEqual((await listMedicines(tokenB)).body.data, [other.body]);
 
       const lowStock = await addMedicine(first, tokenA, { name: "Low stock medicine", stockQuantity: 5 });
@@ -455,6 +469,18 @@ test("staff sessions, credential rotation, and cross-instance login throttling",
       for (const maxStock of ["", "-1", "1.5", "4294967296"]) {
         assert.equal((await listMedicines(tokenA, `?maxStock=${maxStock}`)).status, 400);
       }
+
+      const concurrentUpdates = await Promise.all([
+        editMedicine(tokenA, { stockQuantity: 3 }),
+        request(second, medicinePath, { method: "PATCH", token: tokenA, body: { stockQuantity: 8 } }),
+      ]);
+      assert.deepEqual(concurrentUpdates.map(({ status }) => status), [200, 200]);
+      const [latestChange, firstChange, ...earlierChanges] = quantities(await readHistory(tokenA));
+      assert.deepEqual([latestChange[1], firstChange[1]].sort((a, b) => a - b), [3, 8]);
+      assert.equal(firstChange[0], 0);
+      assert.equal(latestChange[0], firstChange[1]);
+      assert.equal((await readMedicine(tokenA)).body.stockQuantity, latestChange[1]);
+      assert.deepEqual(earlierChanges, [[7, 0], [0, 7]]);
     });
   });
 });
